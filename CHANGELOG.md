@@ -10,6 +10,7 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Quit & Reopen** (⌥⌘R, apps only): asks the app to quit, waits up to 10 seconds, then opens it again. If it does not quit, Lucid says so and does not force it.
 - **Send Signal** under Process › Advanced and the row menu: HUP, INT, USR1, USR2 and TERM, each with a one-line explanation; only for your own processes, with the same refusals as Quit. HUP, INT and TERM ask first.
 - Usage statistics gain three feature counters (`processSample`, `processRelaunch`, `processSignal`); see docs/PRIVACY.md.
+- **Quit, Force Quit and Restart service for processes that belong to root or another user.** macOS asks for your administrator password for each action (lock icon in the menu and inspector); Lucid runs one fixed command and refuses macOS's own processes, `launchd`, `kernel_task`, `WindowServer`, `loginwindow`, itself and its helper. A closed password dialog does nothing. The root helper stays read-only. New anonymous feature words `adminQuit`, `adminForceQuit`, `serviceRestart` (the relay must be updated first; see docs/PRIVACY.md).
 
 ### Changed
 - Force Quit has no keyboard shortcut any more (it was ⇧⌥⌘Q), so it cannot be hit by accident. Quit stays ⌥⌘Q.

@@ -11,8 +11,14 @@ public struct AllowedActions: Sendable, Equatable {
     public var reason: String?
     /// Plain consequence shown in the confirmation, e.g. "Unsaved work in this app is lost."
     public var consequence: String?
-    public init(canQuit: Bool, canForceQuit: Bool, reason: String? = nil, consequence: String? = nil) {
+    /// True when the action runs only after macOS asks for the administrator password (shown with a lock).
+    public var needsAdmin: Bool
+    /// Loaded system launchd job of this process, when known (Restart service is offered only then).
+    public var serviceLabel: String?
+    public init(canQuit: Bool, canForceQuit: Bool, reason: String? = nil, consequence: String? = nil,
+                needsAdmin: Bool = false, serviceLabel: String? = nil) {
         self.canQuit = canQuit; self.canForceQuit = canForceQuit; self.reason = reason; self.consequence = consequence
+        self.needsAdmin = needsAdmin; self.serviceLabel = serviceLabel
     }
 }
 
@@ -153,7 +159,7 @@ public enum ProcessActions {
     }
 
     /// Unix start time of a pid in seconds, nil when the pid does not exist.
-    static func startSeconds(pid: Int32) -> Int? {
+    public static func startSeconds(pid: Int32) -> Int? {
         var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
         var ki = kinfo_proc()
         var size = MemoryLayout<kinfo_proc>.stride

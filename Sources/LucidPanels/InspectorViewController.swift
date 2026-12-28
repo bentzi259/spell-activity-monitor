@@ -61,6 +61,7 @@ public final class InspectorViewController: NSViewController {
     private let verdictText = makeLabel("", font: PT.bodyFont, color: NSColor.labelColor, lines: 0)
     private let quitButton = NSButton(title: "Quit", target: nil, action: nil)
     private let forceButton = NSButton(title: "Force Quit", target: nil, action: nil)
+    private let restartButton = NSButton(title: "Restart Service", target: nil, action: nil)
     private let revealButton = NSButton(title: "Show in Finder", target: nil, action: nil)
     private let copyButton = NSButton(title: "Copy Path", target: nil, action: nil)
     private let moreButton = NSPopUpButton(frame: .zero, pullsDown: true)
@@ -151,7 +152,8 @@ public final class InspectorViewController: NSViewController {
         let verdict = hStack([verdictPill, verdictText], spacing: 8, alignment: .top)
         verdictText.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         for (b, sel) in [(quitButton, #selector(quitTapped)), (forceButton, #selector(forceTapped)),
-                         (revealButton, #selector(revealTapped)), (copyButton, #selector(copyTapped))] {
+                         (revealButton, #selector(revealTapped)), (copyButton, #selector(copyTapped)),
+                         (restartButton, #selector(restartTapped))] {
             b.target = self; b.action = sel
             b.bezelStyle = .rounded
             b.controlSize = .large
@@ -165,7 +167,8 @@ public final class InspectorViewController: NSViewController {
         moreButton.translatesAutoresizingMaskIntoConstraints = false
         let secRow = hStack([revealButton, copyButton, moreButton], spacing: 8)
         secRow.distribution = .fillEqually
-        actionsBox.set([verdictTitle, verdict, mainRow, secRow, feedback])
+        actionsBox.set([verdictTitle, verdict, mainRow, restartButton, secRow, feedback])
+        restartButton.isHidden = true
         actionsBox.setCustomSpacing(12, after: verdict)
         actionsBox.setCustomSpacing(6, after: mainRow)
         feedback.isHidden = true
@@ -524,7 +527,7 @@ public final class InspectorViewController: NSViewController {
             model.family = Family.nodes(Family.steps(of: p, in: snap), limit: 6)
             setHud(factsTitle, "ABOUT THIS PROCESS")
             procsCardView.isHidden = true
-            allowed = hooks.allowedForProcess?(p) ?? ActionPolicy.allowed(for: p)
+            allowed = hooks.allowedForProcess?(p) ?? ActionPolicy.allowedWithAdmin(for: p)
             currentEntry = KB.entry(for: p)
             loadFacts(for: p, snap: snap, isGroup: false)
         }
@@ -796,6 +799,12 @@ public final class InspectorViewController: NSViewController {
         quitButton.toolTip = allowed.canQuit ? nil : allowed.reason
         rebuildMoreMenu()
         forceButton.toolTip = forceButton.isEnabled ? nil : allowed.reason
+        // Root / other-user processes: the actions ask macOS for the administrator password (lock icon).
+        let lock = allowed.needsAdmin ? NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password") : nil
+        for b in [quitButton, forceButton, restartButton] { b.image = lock; b.imagePosition = lock == nil ? .noImage : .imageLeading }
+        if allowed.needsAdmin { quitButton.toolTip = "macOS will ask for your password."; forceButton.toolTip = quitButton.toolTip }
+        restartButton.isHidden = !(allowed.needsAdmin && allowed.serviceLabel != nil)
+        restartButton.toolTip = "macOS will ask for your password."
 
         if allowed.canQuit {
             verdictPill.set("Yes", fill: PT.pillGoodFill, color: PT.good)
@@ -872,7 +881,7 @@ public final class InspectorViewController: NSViewController {
         ProcessActionUI.signal(s, name: actingName, process: p, window: view.window) { [weak self] r in self?.showResult(r); self?.delegate?.panelsDidRunAction(r) }
     }
 
-    private func confirm(title: String, info: String, button: String, destructive: Bool, run: @escaping @MainActor () -> ActionResult) {
+    private func confirm(title: String, info: String, button: String, destructive: Bool, run: @escaping @MainActor () -> ActionResult?) {
         let alert = NSAlert()
         alert.alertStyle = destructive ? .critical : .warning
         alert.messageText = title
@@ -882,7 +891,7 @@ public final class InspectorViewController: NSViewController {
         alert.addButton(withTitle: "Cancel")
         let handle: @MainActor (NSApplication.ModalResponse) -> Void = { [weak self] resp in
             guard resp == .alertFirstButtonReturn, let self else { return }
-            let r = run()
+            guard let r = run() else { return }   // nil: the result arrives later (admin path) or there is nothing to say
             self.showResult(r)
             self.delegate?.panelsDidRunAction(r)
         }
@@ -899,7 +908,35 @@ public final class InspectorViewController: NSViewController {
         feedback.isHidden = false
     }
 
+    /// Admin path: confirm, then macOS asks for the password. A closed dialog changes nothing and says nothing.
+    private func confirmAdmin(_ p: ProcessRecord, title: String, button: String, destructive: Bool, extra: String,
+                              run: @escaping @MainActor () async -> AdminOutcome) {
+        confirm(title: title, info: (allowed.consequence ?? "macOS will ask for your password.") + extra, button: button, destructive: destructive) {
+            Task { @MainActor [weak self] in
+                let o = await run()
+                guard let self else { return }
+                switch o {
+                case .cancelled: return
+                case .done: self.showResult(.done); self.delegate?.panelsDidRunAction(.done)
+                case .refused(let m): self.showResult(.refused(m))
+                case .failed(let m): self.showResult(.failed(m))
+                }
+            }
+            return nil
+        }
+    }
+
+    @objc private func restartTapped() {
+        guard let p = targetProcess, let label = allowed.serviceLabel else { return }
+        confirmAdmin(p, title: "Restart the service of \u{201C}\(p.name)\u{201D}?", button: "Restart", destructive: true,
+                     extra: " Whatever it is doing is interrupted.") { await AdminActions.restartService(p, label: label) }
+    }
+
     @objc private func quitTapped() {
+        if allowed.needsAdmin, let p = targetProcess {
+            confirmAdmin(p, title: "Quit \u{201C}\(p.name)\u{201D}?", button: "Quit", destructive: false, extra: "") { await AdminActions.quit(p, force: false) }
+            return
+        }
         if let g = targetGroup {
             confirm(title: "Quit \u{201C}\(g.name)\u{201D}?",
                     info: allowed.consequence ?? "Unsaved work in this app may be lost.",
@@ -912,6 +949,11 @@ public final class InspectorViewController: NSViewController {
     }
 
     @objc private func forceTapped() {
+        if allowed.needsAdmin, let p = targetProcess {
+            confirmAdmin(p, title: "Force Quit \u{201C}\(p.name)\u{201D}?", button: "Force Quit", destructive: true,
+                         extra: " It stops at once and cannot clean up.") { await AdminActions.quit(p, force: true) }
+            return
+        }
         if let g = targetGroup {
             confirm(title: "Force Quit \u{201C}\(g.name)\u{201D}?",
                     info: (allowed.consequence ?? "Unsaved work in this app is lost.") + " The app stops at once and cannot clean up.",

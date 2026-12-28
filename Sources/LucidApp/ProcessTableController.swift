@@ -885,6 +885,18 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
         let reason = allowed.reason
         add("Quit \(target.name)", #selector(menuQuit(_:)), enabled: allowed.canQuit, tip: reason)
         add("Force Quit \(target.name)", #selector(menuForceQuit(_:)), enabled: allowed.canForceQuit, tip: reason)
+        if allowed.needsAdmin {
+            // Needs the administrator password: shown with a lock, tooltip says why.
+            for it in menu.items.suffix(2) {
+                it.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password")
+                it.toolTip = "macOS will ask for your password."
+            }
+            if allowed.serviceLabel != nil {
+                add("Restart Service of \(target.name)", #selector(menuRestartService(_:)))
+                menu.items.last?.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password")
+                menu.items.last?.toolTip = "macOS will ask for your password."
+            }
+        }
         menu.addItem(.separator())
         let sampleV = target.verdict(.sample), relaunchV = target.verdict(.relaunch), signalV = target.verdict(.signal)
         add("Sample \(target.name)", #selector(menuSample(_:)), enabled: sampleV.allowed, tip: sampleV.reason)
@@ -927,6 +939,10 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
         guard let pair = (s as? NSMenuItem)?.representedObject as? [String], pair.count == 2,
               let t = RowTarget.find(pair[0], in: latest), let sig = UnixSignal(rawValue: pair[1]) else { return }
         RowActions.signal(sig, t, window: outline.window)
+    }
+    @objc private func menuRestartService(_ s: Any?) {
+        guard let t = target(s) else { return }
+        RowActions.restartService(t, window: outline.window) { _ in }
     }
     @objc private func menuReveal(_ s: Any?) { if let t = target(s) { RowActions.reveal(t) } }
     @objc private func menuCopyPath(_ s: Any?) { if let p = target(s)?.filePath { RowActions.copy(p) } }

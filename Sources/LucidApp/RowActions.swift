@@ -25,7 +25,7 @@ enum RowTarget {
     var allowed: AllowedActions {
         switch self {
         case .group(let g): return ActionPolicy.allowed(for: g)
-        case .process(let p): return ActionPolicy.allowed(for: p)
+        case .process(let p): return ActionPolicy.allowedWithAdmin(for: p)
         }
     }
     /// A file the user can reveal: the app bundle for a group, the executable for a process.
@@ -62,6 +62,10 @@ enum RowActions {
         let ok = force ? allowed.canForceQuit : allowed.canQuit
         guard ok else {
             show(NSAlert.make("Cannot \(force ? "force quit" : "quit") \(target.name)", allowed.reason ?? "This is not allowed."), window: window)
+            return
+        }
+        if allowed.needsAdmin, case .process(let p) = target {
+            runAdmin(p, kind: force ? .forceQuit : .quit, allowed: allowed, window: window, done: done)
             return
         }
         let alert = NSAlert.make(
@@ -105,6 +109,66 @@ enum RowActions {
     static func signal(_ sig: UnixSignal, _ target: RowTarget, window: NSWindow?) {
         guard let p = target.actingProcess else { return }
         ProcessActionUI.signal(sig, name: target.name, process: p, window: window)
+    }
+
+    enum AdminKind { case quit, forceQuit, restartService }
+
+    /// Restart the system service of a process (only when its launchd job is known).
+    static func restartService(_ target: RowTarget, window: NSWindow?, done: @escaping @MainActor (ActionResult) -> Void) {
+        guard case .process(let p) = target, let label = target.allowed.serviceLabel else { return }
+        runAdmin(p, kind: .restartService, allowed: target.allowed, label: label, window: window, done: done)
+    }
+
+    /// Admin actions: confirm (Force Quit and Restart default to Cancel), then macOS asks for the password.
+    /// A closed password dialog is a no-op: no message.
+    private static func runAdmin(_ p: ProcessRecord, kind: AdminKind, allowed: AllowedActions, label: String? = nil, window: NSWindow?,
+                                 done: @escaping @MainActor (ActionResult) -> Void) {
+        let title: String, button: String, destructive: Bool
+        switch kind {
+        case .quit: title = "Quit \(p.name)?"; button = "Quit"; destructive = false
+        case .forceQuit: title = "Force quit \(p.name)?"; button = "Force Quit"; destructive = true
+        case .restartService: title = "Restart the service of \(p.name)?"; button = "Restart"; destructive = true
+        }
+        var info = allowed.consequence ?? "macOS will ask for your password."
+        if kind == .forceQuit { info += " It stops at once and cannot clean up." }
+        if kind == .restartService { info += " Whatever it is doing is interrupted." }
+        let alert = NSAlert.make(title, info)
+        alert.addButton(withTitle: button)
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons[0].image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password")
+        alert.buttons[0].imagePosition = .imageLeading
+        if destructive {
+            alert.buttons[0].hasDestructiveAction = true
+            alert.buttons[0].keyEquivalent = ""
+            alert.buttons[1].keyEquivalent = "\r"
+        }
+        show(alert, window: window) { response in
+            guard response == .alertFirstButtonReturn else { return }
+            Task { @MainActor in
+                let outcome: AdminOutcome
+                switch kind {
+                case .quit: outcome = await AdminActions.quit(p, force: false)
+                case .forceQuit: outcome = await AdminActions.quit(p, force: true)
+                case .restartService: outcome = await AdminActions.restartService(p, label: label ?? "")
+                }
+                let what = kind == .restartService ? "service restart" : (kind == .forceQuit ? "admin force quit" : "admin quit")
+                switch outcome {
+                case .cancelled:
+                    done(.done)   // password dialog closed: nothing happened, nothing to say
+                    return
+                case .done:
+                    TelemetryController.shared.feature(kind == .restartService ? .serviceRestart : (kind == .forceQuit ? .adminForceQuit : .adminQuit))
+                    done(.done)
+                case .refused(let m):
+                    show(NSAlert.make("\(what.capitalized) did not run", m), window: window)
+                    done(.refused(m))
+                case .failed(let m):
+                    LucidLog.warning(.processActionFailed, in: .app, what)
+                    show(NSAlert.make("\(what.capitalized) did not work", m), window: window)
+                    done(.failed(m))
+                }
+            }
+        }
     }
 
     private static func execute(_ target: RowTarget, force: Bool) -> ActionResult {

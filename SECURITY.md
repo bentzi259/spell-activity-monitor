@@ -31,6 +31,8 @@ The helper **may not**, and has no code to:
 - Open network connections.
 - Accept connections from any other process, or accept requests that carry paths, commands or free-form strings. Its whole interface is two read-only calls: `ping` and `sampleAll`.
 
+The helper stays read-only forever. Acting on a process that belongs to root or another user is a separate, visible path: Lucid asks macOS for your administrator password for **each action** (the system's own dialog, through `osascript` with administrator privileges) and then runs one fixed command: `kill -15 <pid>`, `kill -9 <pid>` or `launchctl kickstart -k system/<label>`. The command text is built only from a process number, its start time (re-checked inside the privileged shell, so a reused number is not hit), a signal from the closed set {15, 9} and a launchd label that matches `^[A-Za-z0-9._-]{1,200}$` and that `launchctl print system/<label>` showed running as that process. No process name, path or typed text enters it. Lucid never offers it for itself, its helper, `launchd`, `kernel_task`, `WindowServer`, `loginwindow` or anything macOS protects under `/System`, `/usr/libexec`, `/usr/sbin`, `/sbin`, `/bin` or `/usr/bin`. There is no stored authorization and no standing root power; closing the dialog does nothing.
+
 Auditing this is easy on purpose: the helper is a few hundred lines in `Sources/LucidHelper` and `Sources/LucidHelperKit`, with a read-only test.
 Uninstalling the app unregisters it first; to remove it by hand use `scripts/uninstall-helper-sudo.sh`.
 

@@ -15,7 +15,7 @@ let package = Package(
         // Colours, fonts and number formats shared by every view.
         .target(name: "LucidDesign", dependencies: ["LucidShared"], path: "Sources/LucidDesign"),
         // Facts about a process, rule-based diagnosis, the quit/force-quit policy. No views (it uses AppKit only to quit running apps).
-        .target(name: "LucidInsight", dependencies: ["LucidCore"], path: "Sources/LucidInsight"),
+        .target(name: "LucidInsight", dependencies: ["LucidCore", "LucidShared"], path: "Sources/LucidInsight"),
         // Inspector, Overview and diagnosis card views (AppKit), hosted by the app shell.
         .target(name: "LucidPanels", dependencies: ["LucidCore", "LucidInsight", "LucidDesign"], path: "Sources/LucidPanels"),
         // Dev tool, not shipped: the process cloud alone in a window, with a live sampler (shots and CPU measurements).
