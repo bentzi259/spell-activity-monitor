@@ -70,7 +70,7 @@ async function handleEvents(request: Request, env: Env): Promise<Response> {
   const admitted = await stub.admitEvents(ip, batch.events.length, Date.now());
   if (admitted !== "ok") return json(429, { error: "rate limited" });
   await sink.write(batch, batch.events);
-  return json(202, { ok: true, accepted: batch.events.length });
+  return json(202, { ok: true, accepted: batch.events.length, dropped: batch.dropped });
 }
 
 export default {

@@ -21,8 +21,19 @@ public final class TelemetryEngine: @unchecked Sendable {
     private let clock: @Sendable () -> Date
     private let flushLock = NSLock()
     private var flushing = false
-    private func beginFlush() -> Bool { flushLock.lock(); defer { flushLock.unlock() }; if flushing { return false }; flushing = true; return true }
-    private func endFlush() { flushLock.lock(); flushing = false; flushLock.unlock() }
+    private var flushStartedAt: Date?
+    /// A flush that has run longer than this is taken as hung (a request has its own 30 s limit): the next one may start, so one stuck
+    /// request can never silence sending until the app is restarted.
+    static let flushHangAfter: TimeInterval = 120
+    private func beginFlush() -> Bool {
+        flushLock.lock(); defer { flushLock.unlock() }
+        let now = clock()
+        if flushing, let t = flushStartedAt, now.timeIntervalSince(t) < Self.flushHangAfter { return false }
+        flushing = true; flushStartedAt = now; return true
+    }
+    /// Tests: pretend a flush started at `t` and never ended.
+    func debugMarkFlushing(since t: Date) { flushLock.lock(); flushing = true; flushStartedAt = t; flushLock.unlock() }
+    private func endFlush() { flushLock.lock(); flushing = false; flushStartedAt = nil; flushLock.unlock() }
 
     public init(store: TelemetryStore = TelemetryStore(), settings: TelemetrySettings = .current, reports: ReportsSettings? = nil,
                 transport: ReportTransport = URLSessionTransport(userAgent: "Lucid"), sendingBuild: Bool = ReportsSettings.isSendingBuild(),
@@ -45,17 +56,34 @@ public final class TelemetryEngine: @unchecked Sendable {
         guard recording, reportsOn else { return }
         store.countLog(e, now: clock())
     }
-    public func record(_ event: TelemetryEvent) {
-        guard recording else { return }
-        guard event.isUsage ? usageOn : reportsOn else { return }
-        store.enqueue(event, now: clock())
+    @discardableResult
+    public func record(_ event: TelemetryEvent) -> Bool {
+        guard recording else { return false }
+        guard event.isUsage ? usageOn : reportsOn else { return false }
+        return store.enqueue(event, now: clock())
     }
     public func page(_ p: Telemetry.Page) { record(.page(p)) }
     public func feature(_ f: Telemetry.Feature) { record(.feature(f)) }
     /// Once a day: describes this Mac and the settings. Safe to call at every launch.
-    public func recordDaily(helper: Telemetry.Helper, motion: Telemetry.Motion, picture: Telemetry.Picture, appearance: Telemetry.Appearance) {
+    /// Returns whether the ping was stored (false before the first-launch answer, with the switch off, or when today's ping is already in).
+    @discardableResult
+    public func recordDaily(helper: Telemetry.Helper, motion: Telemetry.Motion, picture: Telemetry.Picture, appearance: Telemetry.Appearance) -> Bool {
         record(.daily(dailyDescription(helper: helper, motion: motion, picture: picture, appearance: appearance)))
     }
+    /// True while today's (UTC) daily ping could still be recorded: recording is on, usage statistics are allowed and none is in yet.
+    public func needsDaily() -> Bool {
+        guard recording, usageOn else { return false }
+        let s = store.state()
+        return !(s.day == TelemetryStore.utcDay(clock()) && s.dailyDone)
+    }
+    /// The helper state to put in today's daily ping: the last state the app saw (never "unknown" when it ever saw a real one), or "unknown"
+    /// once the app has run `patience` seconds without learning it; nil = keep waiting.
+    public static func helperForDaily(known: Telemetry.Helper?, uptime: TimeInterval, patience: TimeInterval = 300) -> Telemetry.Helper? {
+        if let known, known != .unknown { return known }
+        return uptime >= patience ? .unknown : nil
+    }
+    /// When the next send may start after a failure (nil when none is waiting).
+    public func retryAt() -> Date? { let n = store.state().nextAttempt; return n > 0 ? Date(timeIntervalSince1970: n) : nil }
     public func dailyDescription(helper: Telemetry.Helper, motion: Telemetry.Motion, picture: Telemetry.Picture, appearance: Telemetry.Appearance) -> Telemetry.Daily {
         let c = context()
         return .init(family: Telemetry.family(ofModel: c.model, hasBattery: c.hasBattery, fanCount: c.fanCount), chip: c.chip, cpuP: c.cpuP, cpuE: c.cpuE, gpuCores: c.gpuCores, battery: c.hasBattery,

@@ -288,15 +288,13 @@ final class SidebarStatusView: NSView {
     /// Login Items. Installed but switched off or not answering: opens Login Items.
     @objc private func openSettings() {
         guard helper == .notRegistered else { HelperInstaller.openSystemSettings(); return }
-        do {
-            try HelperInstaller.register()
+        switch HelperInstaller.registerOutcome() {
+        case .registered, .needsApproval:   // "requires approval" on first registration is the normal path
             TelemetryController.shared.feature(.helperEnabled)
             HelperInstaller.openSystemSettings()
-        } catch {
+        case .failed(let error):
             LucidLog.error(.helperRegisterFailed, in: .helper, "\(error)")
-            // SMAppService answers "requires approval" as an error on first registration: that is the normal path.
-            if HelperInstaller.statusText() == "requiresApproval" { TelemetryController.shared.feature(.helperEnabled); HelperInstaller.openSystemSettings() }
-            else { helperText.stringValue = "Could not enable the helper."; helperText.toolTip = "\(error)"; needsLayout = true }
+            helperText.stringValue = "Could not enable the helper."; helperText.toolTip = "\(error)"; needsLayout = true
         }
     }
 

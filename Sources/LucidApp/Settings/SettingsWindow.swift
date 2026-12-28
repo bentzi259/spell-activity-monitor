@@ -3,6 +3,7 @@ import LucidCore
 import LucidDesign
 import LucidHelperKit
 import LucidReports
+import LucidShared
 import LucidInsight
 
 /// The tabs of the Settings window, in order. The raw value is also what LUCID_OPEN_SETTINGS=<tab> takes.
@@ -274,13 +275,13 @@ final class HelperTab: SettingsTabController {
     /// Same steps as the sidebar button: register (only from /Applications), then Login Items for the approval.
     @objc private func act() {
         guard state.action == .enable else { HelperInstaller.openSystemSettings(); return }
-        do {
-            try HelperInstaller.register()
+        switch HelperInstaller.registerOutcome() {
+        case .registered, .needsApproval:
             TelemetryController.shared.feature(.helperEnabled)
             HelperInstaller.openSystemSettings()
-        } catch {
-            if HelperInstaller.statusText() == "requiresApproval" { TelemetryController.shared.feature(.helperEnabled); HelperInstaller.openSystemSettings() }
-            else { detail.stringValue = "Could not enable the helper."; detail.toolTip = "\(error)"; detail.isHidden = false }
+        case .failed(let error):
+            LucidLog.error(.helperRegisterFailed, in: .helper, "\(error)")
+            detail.stringValue = "Could not enable the helper."; detail.toolTip = "\(error)"; detail.isHidden = false
         }
     }
 }

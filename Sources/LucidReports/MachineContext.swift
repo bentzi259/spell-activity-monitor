@@ -22,6 +22,21 @@ public struct MachineContext: Equatable, Sendable {
         self.cpuE = cpuE; self.gpuCores = gpuCores; self.hasBattery = hasBattery; self.fanCount = fanCount; self.missingSensors = missingSensors
     }
 
+    /// Cores by kind, from the sysctl performance levels (most powerful first). Newer chips name three kinds: "Super", "Performance",
+    /// "Efficiency" (the M5 Pro / Max have Super + Performance and no Efficiency level). Super and Performance count as performance cores,
+    /// Efficiency as efficiency cores. A level with a name this list does not know: the last of several levels is efficiency, the others performance.
+    public static func coreSplit(_ levels: [MachineProfile.Level]) -> (performance: Int, efficiency: Int) {
+        var p = 0, e = 0
+        for (i, l) in levels.enumerated() {
+            let n = l.name.lowercased()
+            if n.contains("efficiency") { e += l.cores }
+            else if n.contains("super") || n.contains("performance") { p += l.cores }
+            else if levels.count > 1, i == levels.count - 1 { e += l.cores }
+            else { p += l.cores }
+        }
+        return (p, e)
+    }
+
     /// "Apple M3 Pro" -> m3; anything else (a VM, a future chip) -> other.
     public static func chipFamily(_ brand: String?) -> ProblemReport.Chip {
         guard let brand, let r = brand.range(of: "Apple M[1-5]", options: .regularExpression) else { return .other }
@@ -41,8 +56,7 @@ public struct MachineContext: Equatable, Sendable {
 
     /// `version` / `build` come from Info.plist; a value that does not fit the relay's pattern becomes 0.0.0 / 0.
     public static func from(_ c: Capabilities, version: String?, build: String?) -> MachineContext {
-        let efficiency = c.perfLevels.filter { $0.name.lowercased().contains("efficiency") }.reduce(0) { $0 + $1.cores }
-        let performance = c.perfLevels.reduce(0) { $0 + $1.cores } - efficiency
+        let (performance, efficiency) = coreSplit(c.perfLevels)
         let v = (version ?? "").range(of: "^[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}(-(alpha|beta|rc)\\.[0-9]{1,3})?$", options: .regularExpression) != nil ? version! : "0.0.0"
         let model = (c.modelIdentifier ?? "").range(of: "^[A-Za-z]{3,12}[0-9]{1,2},[0-9]{1,2}$", options: .regularExpression) != nil ? c.modelIdentifier! : "Unknown0,0"
         return MachineContext(appVersion: v, build: Int(build ?? "") ?? 0, macOS: c.macOS, model: model, chip: chipFamily(c.chip),

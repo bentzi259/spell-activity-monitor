@@ -53,20 +53,47 @@ describe("events schema", () => {
   const bad: [string, (b: any) => void][] = [
     ["unknown top field", (b) => { b.note = "hello"; }],
     ["wrong version", (b) => { b.v = 2; }],
-    ["free-text in an enum", (b) => { b.events[1].page = "Safari"; }],
-    ["free-text extra event field", (b) => { b.events[1].title = "my secret doc"; }],
-    ["unknown event type", (b) => { b.events[1] = { t: "keystroke", key: "a" }; }],
-    ["prototype-ish event type", (b) => { b.events[1] = { t: "toString" }; }],
     ["bad macOS (patch/build)", (b) => { b.macOS = "26.1.2"; }],
     ["bad version", (b) => { b.appVersion = "1.0.0; drop table"; }],
     ["bad installId", (b) => { b.installId = "not-a-uuid"; }],
     ["missing installId", (b) => { delete b.installId; }],
     ["no events", (b) => { b.events = []; }],
     ["too many events", (b) => { b.events = Array(E.MAX_EVENTS + 1).fill({ t: "page", page: "cpu" }); }],
-    ["daily with a string for cores", (b) => { b.events[0].cpuP = "8"; }],
-    ["daily core count out of range", (b) => { b.events[0].gpuCores = 9999; }],
     ["anonymous event mixed with an id", (b) => { b.events.push({ t: "perf", metric: "launchTime", bucket: 1 }); }],
   ];
+  // One invalid event (a word a newer app knows, a value out of range, free text) is dropped and counted; the valid ones are stored.
+  const badEvent: [string, (b: any) => void][] = [
+    ["free-text in an enum", (b) => { b.events[1].page = "Safari"; }],
+    ["free-text extra event field", (b) => { b.events[1].title = "my secret doc"; }],
+    ["unknown event type", (b) => { b.events[1] = { t: "keystroke", key: "a" }; }],
+    ["prototype-ish event type", (b) => { b.events[1] = { t: "toString" }; }],
+    ["daily with a string for cores", (b) => { b.events[0].cpuP = "8"; }],
+    ["daily core count out of range", (b) => { b.events[0].gpuCores = 9999; }],
+    ["unknown event word from a newer app", (b) => { b.events[1] = { t: "feature", feature: "someFutureFeature" }; }],
+    ["unknown chip from a newer Mac", (b) => { b.events[0].chip = "m9"; }],
+  ];
+  for (const [name, mutate] of badEvent) {
+    it(`drops only the invalid event: ${name}`, async () => {
+      const { e, points } = fakeEnv();
+      const b = idBatch(); mutate(b);
+      const r = await send(e, b, { "cf-connecting-ip": "198.51.100.8" });
+      expect(r.status).toBe(202);
+      expect(await r.json()).toMatchObject({ accepted: 2, dropped: 1 });
+      expect(points.length).toBe(2);
+    });
+  }
+  it("refuses a request in which no event is valid", async () => {
+    const { e, points } = fakeEnv();
+    const r = await send(e, idBatch([{ t: "page", page: "Safari" }, { t: "keystroke" }]), { "cf-connecting-ip": "198.51.100.9" });
+    expect(r.status).toBe(400);
+    expect(points.length).toBe(0);
+  });
+  it("keeps the valid events of an anonymous request with one bad row", async () => {
+    const { e } = fakeEnv();
+    const r = await send(e, anonBatch([{ t: "perf", metric: "launchTime", bucket: 99 }, { t: "perf", metric: "memoryPeak", bucket: 2 }]), { "cf-connecting-ip": "198.51.100.10" });
+    expect(r.status).toBe(202);
+    expect(await r.json()).toMatchObject({ accepted: 1, dropped: 1 });
+  });
   for (const [name, mutate] of bad) {
     it(`rejects ${name}`, async () => {
       const { e, points } = fakeEnv();
@@ -80,7 +107,7 @@ describe("events schema", () => {
     const { e } = fakeEnv();
     expect((await send(e, { ...anonBatch(), installId: ID }, { "cf-connecting-ip": "198.51.100.3" })).status).toBe(400);
   });
-  it("rejects perf bucket and log count out of range", async () => {
+  it("refuses a request whose only events have perf bucket or log count out of range", async () => {
     const { e } = fakeEnv();
     expect((await send(e, anonBatch([{ t: "perf", metric: "launchTime", bucket: 10 }]), { "cf-connecting-ip": "198.51.100.4" })).status).toBe(400);
     expect((await send(e, anonBatch([{ t: "log", subsystem: "app", category: "render", code: "watchdogRebuild", level: "error", count: 0 }]), { "cf-connecting-ip": "198.51.100.4" })).status).toBe(400);

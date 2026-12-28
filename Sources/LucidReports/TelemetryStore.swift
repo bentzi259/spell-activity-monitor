@@ -26,6 +26,21 @@ public final class TelemetryStore: @unchecked Sendable {
         public var failures = 0
         public var nextAttempt: Double = 0    // unix seconds
         public init() {}
+        /// Every key is optional on disk: a state file from another version of the app must not reset the day's counters or the "relay switched off" flag.
+        public init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            day = (try? c.decode(String.self, forKey: .day)) ?? ""
+            dailyDone = (try? c.decode(Bool.self, forKey: .dailyDone)) ?? false
+            seenPages = (try? c.decode([String].self, forKey: .seenPages)) ?? []
+            seenFeatures = (try? c.decode([String].self, forKey: .seenFeatures)) ?? []
+            perfToday = (try? c.decode(Int.self, forKey: .perfToday)) ?? 0
+            recordedToday = (try? c.decode(Int.self, forKey: .recordedToday)) ?? 0
+            pendingLogs = (try? c.decode([String: Int].self, forKey: .pendingLogs)) ?? [:]
+            logRowsToday = (try? c.decode(Int.self, forKey: .logRowsToday)) ?? 0
+            stopped = (try? c.decode(Bool.self, forKey: .stopped)) ?? false
+            failures = (try? c.decode(Int.self, forKey: .failures)) ?? 0
+            nextAttempt = (try? c.decode(Double.self, forKey: .nextAttempt)) ?? 0
+        }
     }
 
     public static var defaultDir: URL {
@@ -40,10 +55,12 @@ public final class TelemetryStore: @unchecked Sendable {
     private var queueURL: URL { dir.appendingPathComponent("queue.json") }
     private var stateURL: URL { dir.appendingPathComponent("state.json") }
     private var lastURL: URL { dir.appendingPathComponent("last-sent.json") }
-    static func utcDay(_ d: Date) -> String { ReportSender.utcDay(d) }
+    public static func utcDay(_ d: Date) -> String { ReportSender.utcDay(d) }
 
     // MARK: raw access (call with the lock held)
-    private func readQueue() -> [Queued] { (try? Data(contentsOf: queueURL)).flatMap { try? JSONDecoder().decode([Queued].self, from: $0) } ?? [] }
+    /// One element that cannot be read (a word from a newer or older app) is skipped; it never costs the rest of the queue.
+    private struct Lossy: Decodable { let value: Queued?; init(from d: Decoder) throws { value = try? Queued(from: d) } }
+    private func readQueue() -> [Queued] { (try? Data(contentsOf: queueURL)).flatMap { try? JSONDecoder().decode([Lossy].self, from: $0) }?.compactMap(\.value) ?? [] }
     private func writeQueue(_ q: [Queued]) {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let e = JSONEncoder(); e.outputFormatting = [.sortedKeys]

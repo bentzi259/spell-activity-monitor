@@ -37,7 +37,7 @@ Cloudflare and GitHub see the sender's IP address in transit like any web servic
 ## Usage statistics (`POST /v1/events`)
 
 A second endpoint takes batches of **usage events** (`daily`, `page`, `feature`, `perf`, `log`) with its own strict schema (`src/events.ts`, mirrored in `Sources/LucidReports/TelemetryEvent.swift`,
-a Swift test fails if the word lists differ). Bodies over 12 KB, more than 60 events, unknown fields or any value outside the fixed words are rejected. A request is either all identified events
+a Swift test fails if the word lists differ). Bodies over 12 KB, more than 60 events, an invalid envelope are rejected; a single event with an unknown field or a value outside the fixed words is dropped and counted in the answer (`dropped`), the valid events of the request are kept (a request with no valid event is refused). A request is either all identified events
 (`daily`/`page`/`feature`, with the install id) or all anonymous ones (`perf`/`log`, no id).
 
 - **Storage: Cloudflare D1, jurisdiction `eu`** (`migrations/0001_events.sql`, one row per event; the server's clock sets the day). The storage sits behind the small `EventSink` interface (`src/events.ts`, `src/d1sink.ts`), so switching it touches `sinkFor` in `src/index.ts` only.

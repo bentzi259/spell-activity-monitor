@@ -32,12 +32,12 @@ One question covers usage statistics and problem reports. **Share anonymously** 
 
 ### Everything that is sent
 
-Every value is a number in a fixed range or one of a fixed list of words; there is no free-text field. The relay rejects anything else.
+Every value is a number in a fixed range or one of a fixed list of words; there is no free-text field. The relay drops any single event that is not valid (for example a word this version of the relay does not know yet) and keeps the valid ones in the same request; the answer says how many it dropped. A request whose envelope is invalid, or in which no event is valid, is refused.
 
 | Event | Fields | When |
 |---|---|---|
 | (every request) | `appVersion`, `build`, `macOS` (major.minor only, e.g. `26.1`) | with each batch |
-| `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores, efficiency cores, GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day |
+| `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores (`cpuP`: the cores macOS names Super or Performance), efficiency cores (`cpuE`: the cores it names Efficiency; the M5 Pro / Max have none), GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day (every UTC day while Lucid runs) |
 | `page` | which page was opened: `overview`, `apps`, `processes`, `cpu`, `memory`, `energy`, `gpu`, `disk`, `network`, `battery`, `fans`, `settings` | once per page per day |
 | `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `processSample`, `processRelaunch`, `processSignal`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose`, `adminQuit`, `adminForceQuit`, `serviceRestart`, `loginAgentOff`, `loginAgentOn` | once per feature per day |
 | `perf` | `launchTime`, `frameDrop`, `memoryPeak` as a bucket number 0 to 9 (not the measured value) | on about half of the days, once |
@@ -47,7 +47,7 @@ The install ID (see below) travels only with `daily`, `page` and `feature`. `per
 
 ### Caps
 
-One daily ping, at most 30 log rows and about 100 events a day, sent in batches about every hour and when you quit. Events wait on disk in `~/Library/Application Support/Lucid/telemetry` for at most 7 days. After a failed send Lucid waits 1, 2, 4 … minutes (at most 6 hours). If the relay ever answers `410 Gone`, Lucid stops sending for good. Development builds, test runs and builds that point at the placeholder relay record and send nothing.
+One daily ping, at most 30 log rows and about 100 events a day, sent in batches (a check every 15 minutes, shortly after wake, when the network comes back, and when you quit). Events wait on disk in `~/Library/Application Support/Lucid/telemetry` for at most 7 days. After a failed send Lucid waits 1, 2, 4 … minutes (at most 6 hours). If the relay ever answers `410 Gone`, Lucid stops sending for good. Development builds, test runs and builds that point at the placeholder relay record and send nothing.
 
 ### The install ID
 

@@ -183,7 +183,7 @@ open class MetalPictureHost: NSView, HeroRecoverable {
         createRenderer()
         metal.metalLayer.device = rendererDevice
         metal.metalLayer.pixelFormat = .bgra8Unorm
-        metal.metalLayer.drawableSize = .zero
+        metal.metalLayer.drawableSize = CGSize(width: 1, height: 1)   // not .zero: CoreAnimation logs "invalid setDrawableSize" for 0 x 0
         metal.metalLayer.drawableSize = pixelSize
     }
     /// Frees the renderer (queue, pipelines, targets) and the layer's drawables; `live` brings them back.
@@ -347,7 +347,11 @@ open class MetalPictureHost: NSView, HeroRecoverable {
 
     /// The watchdog saw this picture on screen with nothing presented for over a second: rebuild its link and drawable path.
     public func watchdogRecover() {
-        guard let l = link, !l.isPaused else { return }   // paused on purpose (at rest, Still): nothing to recover
+        guard motion != .still, canRender else { return }
+        // No link at all while the picture wants frames (it is counted as a stall by `watchdogExpectsFrames`): make one. This used to return
+        // here, so the same stall was counted every second and never fixed.
+        guard let l = link else { requestFrame(); return }
+        guard !l.isPaused else { return }   // paused on purpose (at rest, Still): nothing to recover
         l.invalidate(); link = nil; appliedRate = 0
         let px = metal.metalLayer.drawableSize
         // The next frame sets the right size and gets fresh drawables.

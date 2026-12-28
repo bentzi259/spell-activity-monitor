@@ -13,6 +13,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Quit, Force Quit and Restart service for processes that belong to root or another user.** macOS asks for your administrator password for each action (lock icon in the menu and inspector); Lucid runs one fixed command and refuses macOS's own processes, `launchd`, `kernel_task`, `WindowServer`, `loginwindow`, itself and its helper. A closed password dialog does nothing. The root helper stays read-only. New anonymous feature words `adminQuit`, `adminForceQuit`, `serviceRestart` (the relay must be updated first; see docs/PRIVACY.md).
 - **Don't start at login** for your own background agents (the launch agents in `~/Library/LaunchAgents` and `/Library/LaunchAgents`). The inspector says "Started at login by <app> (<label>)" and what it does; one button stops it now and keeps it from starting at login, with no password. Never offered for Apple's own jobs or Lucid itself. Settings › General › **Turned off by Lucid** lists them with **Turn back on** and a link to Login Items; Lucid checks on launch and hourly and says in that list when an agent turned itself back on. Two new usage-statistics feature names (`loginAgentOff`, `loginAgentOn`; no labels are sent).
 
+### Fixed
+- Usage statistics: one daily ping per day (it was one per launch), no longer lost when the first-launch answer comes after 30 seconds, and the helper state is no longer reported as "unknown" just because the window was hidden. Sends no longer wait for one hourly timer: a check every 15 minutes, after wake, when the network returns, and at the end of a back-off. An unreadable event no longer empties the queue; the relay keeps the valid events of a request.
+- The picture watchdog no longer counts a main-thread hang or the same stall every second; a Cosmos picture without a display link is restarted. Enabling the helper no longer logs the normal "needs approval" step as an error.
+
 ### Changed
 - Force Quit has no keyboard shortcut any more (it was ⇧⌥⌘Q), so it cannot be hit by accident. Quit stays ⌥⌘Q.
 

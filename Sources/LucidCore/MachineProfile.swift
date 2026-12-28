@@ -16,6 +16,7 @@ public struct MachineProfile: Sendable, Equatable {
         /// hw.perflevelN.cpusperl2: cores that share one L2 (= cores per cluster).
         public var cpusPerL2: Int
         public var l2Bytes: Int
+        public init(name: String, cores: Int, cpusPerL2: Int, l2Bytes: Int) { self.name = name; self.cores = cores; self.cpusPerL2 = cpusPerL2; self.l2Bytes = l2Bytes }
     }
 
     public let name: String

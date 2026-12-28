@@ -44,6 +44,15 @@ public enum HelperInstaller {
         try service.register()
     }
     public static func unregister() throws { try service.unregister() }
+
+    public enum RegisterOutcome { case registered, needsApproval, failed(Error) }
+    /// Registers and sorts the result. On a first registration SMAppService throws while the status turns to "requires approval": that
+    /// is the normal path (the user approves in Login Items), not a failure, so it must not be logged or counted as one.
+    public static func registerOutcome(register: () throws -> Void = { try HelperInstaller.register() }, statusText: () -> String = { HelperInstaller.statusText() }) -> RegisterOutcome {
+        do { try register(); return .registered } catch {
+            return statusText() == "requiresApproval" ? .needsApproval : .failed(error)
+        }
+    }
     public static func openSystemSettings() { SMAppService.openSystemSettingsLoginItems() }
 }
 
@@ -320,6 +329,8 @@ public final class HelperClient: PrivilegedSource, HelperHealthReporting, Privil
 
     // MARK: HelperHealthReporting
 
+    static let staleRunningSeconds: Double = 120
+
     func healthNow(status: SMAppService.Status) -> HelperHealth {
         switch status {
         case .notRegistered, .notFound: return .notRegistered
@@ -328,6 +339,9 @@ public final class HelperClient: PrivilegedSource, HelperHealthReporting, Privil
             let now = nowNs()
             return locked {
                 if lastSuccessNs != 0, Double(now &- lastSuccessNs) / 1e9 < 5 { return .running(version: version ?? LucidIDs.helperVersion) }
+                // The app samples slowly while its window is hidden, so the last answer can be older than 5 s although nothing failed since:
+                // the last request was answered, so the helper is running (a dead helper fails the next request and `failures` says so).
+                if lastSuccessNs != 0, failures == 0, Double(now &- lastSuccessNs) / 1e9 < Self.staleRunningSeconds { return .running(version: version ?? LucidIDs.helperVersion) }
                 // Enabled but no answer: after a helper file change macOS kills it while the status still says enabled.
                 return failures >= 2 ? .enabledNotAnswering : .unknown
             }

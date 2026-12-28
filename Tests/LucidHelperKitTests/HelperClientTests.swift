@@ -121,7 +121,19 @@ private func snapshot(_ n: Int = 2) -> HelperSnapshot {
     _ = c.recordSuccess(snapshot())
     #expect(c.healthNow(status: .enabled) == .running(version: LucidIDs.helperVersion))
     clock.advance(seconds: 6)
-    #expect(c.healthNow(status: .enabled) == .unknown, "an answer older than 5 s no longer proves it runs")
+    #expect(c.healthNow(status: .enabled) == .running(version: LucidIDs.helperVersion), "the app samples slowly while hidden: an older answer with no failure since still means running")
+    clock.advance(seconds: 200)
+    #expect(c.healthNow(status: .enabled) == .unknown, "an answer older than two minutes no longer proves it runs")
+    _ = c.claimFetch(now: clock.now); c.recordFailure()
+    _ = c.recordSuccess(snapshot()); clock.advance(seconds: 30); _ = c.claimFetch(now: clock.now); c.recordFailure()
+    #expect(c.healthNow(status: .enabled) == .unknown, "a failure after the last answer ends the benefit of the doubt")
+}
+
+@Test func firstRegistrationNeedingApprovalIsNotAFailure() {
+    struct E: Error {}
+    #expect({ if case .needsApproval = HelperInstaller.registerOutcome(register: { throw E() }, statusText: { "requiresApproval" }) { true } else { false } }())
+    #expect({ if case .failed = HelperInstaller.registerOutcome(register: { throw E() }, statusText: { "notFound" }) { true } else { false } }())
+    #expect({ if case .registered = HelperInstaller.registerOutcome(register: {}, statusText: { "enabled" }) { true } else { false } }())
 }
 
 // MARK: install rules

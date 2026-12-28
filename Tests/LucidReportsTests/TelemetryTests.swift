@@ -397,3 +397,90 @@ private final class Counter: @unchecked Sendable { private let l = NSLock(); pri
         #expect(await eng.takeCrashFindings().isEmpty)
     }
 }
+
+// MARK: daily ping, CPU split, leniency (found in the first field data)
+
+@Suite struct TelemetryFieldFixesTests {
+    private func lv(_ n: String, _ c: Int) -> MachineProfile.Level { .init(name: n, cores: c, cpusPerL2: c, l2Bytes: 0) }
+
+    @Test func coreSplitHandlesSuperPerformanceAndEfficiencyNames() {
+        #expect(MachineContext.coreSplit([lv("Super", 6), lv("Performance", 12)]) == (18, 0))   // M5 Pro / Max: no efficiency level
+        #expect(MachineContext.coreSplit([lv("Performance", 4), lv("Efficiency", 4)]) == (4, 4)) // every older chip
+        #expect(MachineContext.coreSplit([lv("Super", 4), lv("Performance", 6), lv("Efficiency", 4)]) == (10, 4))
+        #expect(MachineContext.coreSplit([lv("Performance", 8)]) == (8, 0))
+        #expect(MachineContext.coreSplit([lv("Mystery", 4), lv("Other", 2)]) == (4, 2), "unknown names: the last of several levels is the efficiency one")
+        #expect(MachineContext.coreSplit([]) == (0, 0))
+    }
+
+    @Test func dailyPingWaitsForTheHelperStateThenFallsBackToUnknown() {
+        #expect(TelemetryEngine.helperForDaily(known: nil, uptime: 30) == nil)
+        #expect(TelemetryEngine.helperForDaily(known: .running, uptime: 30) == .running)
+        #expect(TelemetryEngine.helperForDaily(known: .unknown, uptime: 30) == nil)
+        #expect(TelemetryEngine.helperForDaily(known: nil, uptime: 301) == .unknown)
+    }
+
+    /// Mac B never sent a daily ping: it was tried before the first-launch answer, stored nothing, and was never tried again.
+    @Test func dailyPingStillComesAfterALateConsentAnswer() {
+        let (e, store, s, _) = engine(usage: .undecided)
+        #expect(!e.recordDaily(helper: .running, motion: .full, picture: .neuralCosmos, appearance: .system) && !e.needsDaily())
+        s.usageConsent = .on
+        #expect(e.needsDaily())
+        #expect(e.recordDaily(helper: .running, motion: .full, picture: .neuralCosmos, appearance: .system))
+        #expect(!e.needsDaily() && store.queued().count == 1)
+    }
+
+    /// Mac A sent one daily ping per launch, not per day.
+    @Test func aNewDayNeedsANewDailyPing() {
+        let (e, store, _, c) = engine()
+        #expect(e.recordDaily(helper: .running, motion: .full, picture: .neuralCosmos, appearance: .system))
+        c.now = t0.addingTimeInterval(3600)
+        #expect(!e.needsDaily())
+        c.now = t0.addingTimeInterval(86_400 + 60)
+        #expect(e.needsDaily())
+        #expect(e.recordDaily(helper: .running, motion: .full, picture: .neuralCosmos, appearance: .system))
+        #expect(store.queued().count == 2)
+    }
+
+    @Test func oneUnreadableQueuedEventDoesNotCostTheQueue() throws {
+        let dir = tempDir()
+        let store = TelemetryStore(dir: dir)
+        store.enqueue(.page(.cpu), now: t0)
+        var json = try String(contentsOf: dir.appendingPathComponent("queue.json"), encoding: .utf8)
+        json.removeLast()
+        json += ",{\"event\":{\"t\":\"feature\",\"feature\":\"fromTheFuture\"},\"ts\":1}]"
+        try json.write(to: dir.appendingPathComponent("queue.json"), atomically: true, encoding: .utf8)
+        #expect(store.queued().map(\.event) == [.page(.cpu)])
+        store.enqueue(.page(.gpu), now: t0)   // the next write must not wipe the good event either
+        #expect(store.queued().count == 2)
+    }
+
+    @Test func aStateFileFromAnotherVersionKeepsItsFlags() throws {
+        let dir = tempDir()
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("{\"stopped\":true,\"day\":\"2026-12-24\",\"someNewField\":3}".utf8).write(to: dir.appendingPathComponent("state.json"))
+        #expect(TelemetryStore(dir: dir).state().stopped)
+    }
+
+    @Test func aHungFlushDoesNotBlockLaterOnes() async {
+        let t = FakeTransport([.status(202)])
+        let (e, _, _, c) = engine(transport: t)
+        e.page(.cpu)
+        // Simulate a hung flush: the engine believes one is running since 3 minutes ago.
+        e.debugMarkFlushing(since: c.now.addingTimeInterval(-180))
+        #expect(await e.flush() == .sent(1))
+        e.debugMarkFlushing(since: c.now.addingTimeInterval(-10))
+        e.page(.gpu)
+        #expect(await e.flush() == .waiting)
+    }
+
+    @Test func failuresOtherThanRejectionRetryAndRejectionsDropOnlyTheirBatch() async {
+        let t = FakeTransport([.status(503)])
+        let (e, store, _, c) = engine(transport: t)
+        e.page(.cpu)
+        #expect(await e.flush() == .retryLater && store.queued().count == 1)
+        #expect(e.retryAt() != nil)
+        t.answers = [.status(400)]; c.now = t0.addingTimeInterval(120)
+        _ = await e.flush()
+        #expect(store.queued().isEmpty && !store.state().stopped)
+    }
+}

@@ -45,6 +45,8 @@ export interface EventBatch {
   build: number;
   macOS: string;
   events: EventT[];
+  /** How many events of the request were invalid and left out (a newer app may send a word this version does not know). */
+  dropped: number;
 }
 
 const RE_VERSION = /^\d{1,3}\.\d{1,3}\.\d{1,3}(-(alpha|beta|rc)\.\d{1,3})?$/;
@@ -73,7 +75,24 @@ const SHAPES: Record<string, Record<string, (v: unknown) => boolean>> = {
 /** Events that belong to a counted install (they carry the install id); the others are sent without any id. */
 export const IDENTIFIED = ["daily", "page", "feature"] as const;
 
-/** Returns the validated batch or a short reason (never echoed back with user data). */
+/** Why one event is not acceptable, or null when it is. Never echoes user data. */
+function eventProblem(e: unknown): string | null {
+  if (typeof e !== "object" || e === null || Array.isArray(e)) return "event";
+  const r = e as Record<string, unknown>;
+  const t = r.t;
+  if (typeof t !== "string" || !Object.hasOwn(SHAPES, t)) return "event type";
+  const shape = SHAPES[t];
+  for (const k of Object.keys(r)) if (k !== "t" && !Object.hasOwn(shape, k)) return `unknown field ${t}.${k.slice(0, 20)}`;
+  for (const [k, ok] of Object.entries(shape)) if (!ok(r[k])) return `${t}.${k}`;
+  return null;
+}
+
+/**
+ * Returns the validated batch or a short reason (never echoed back with user data). The envelope (version, app version, macOS, install id,
+ * event count) must be valid, or the whole request is refused. Single events are judged on their own: an invalid one (a word a newer app
+ * knows and this relay does not, a wrong range) is dropped and counted in `dropped`, and the valid ones are kept. A request in which no
+ * event is valid is refused with the reason of the first bad one.
+ */
 export function validateEventBatch(input: unknown): EventBatch | string {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return "not an object";
   const o = input as Record<string, unknown>;
@@ -85,17 +104,15 @@ export function validateEventBatch(input: unknown): EventBatch | string {
   if (!Array.isArray(o.events) || o.events.length < 1 || o.events.length > MAX_EVENTS) return "events";
   const events: EventT[] = [];
   let identified = 0;
+  let firstProblem: string | null = null;
   for (const e of o.events) {
-    if (typeof e !== "object" || e === null || Array.isArray(e)) return "event";
-    const r = e as Record<string, unknown>;
-    const t = r.t;
-    if (typeof t !== "string" || !Object.hasOwn(SHAPES, t)) return "event type";
-    const shape = SHAPES[t];
-    for (const k of Object.keys(r)) if (k !== "t" && !Object.hasOwn(shape, k)) return `unknown field ${t}.${k.slice(0, 20)}`;
-    for (const [k, ok] of Object.entries(shape)) if (!ok(r[k])) return `${t}.${k}`;
+    const p = eventProblem(e);
+    if (p) { firstProblem ??= p; continue; }
+    const t = (e as { t: string }).t;
     if ((IDENTIFIED as readonly string[]).includes(t)) identified++;
-    events.push(r as unknown as EventT);
+    events.push(e as EventT);
   }
+  if (events.length === 0) return firstProblem ?? "events";
   // A request is either all counted-install events (with the id) or all anonymous ones (without): the id never rides along with errors or timings.
   if (identified > 0 && identified !== events.length) return "mixed identified and anonymous events";
   let installId: string | null = null;
@@ -103,7 +120,7 @@ export function validateEventBatch(input: unknown): EventBatch | string {
     if (typeof o.installId !== "string" || o.installId.length > 40 || !RE_UUID.test(o.installId)) return "installId";
     installId = o.installId.toLowerCase();
   } else if (o.installId !== undefined && o.installId !== null) return "installId must be absent";
-  return { installId, appVersion: o.appVersion, build: o.build, macOS: o.macOS, events };
+  return { installId, appVersion: o.appVersion, build: o.build, macOS: o.macOS, events, dropped: o.events.length - events.length };
 }
 
 /** The one seam for storage. Today: D1 in the "eu" jurisdiction (src/d1sink.ts). Anything else (another database, a queue) only has to implement `write`. */

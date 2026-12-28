@@ -164,14 +164,18 @@ struct HeroWatchdogTests {
         HeroWatchdog.record(layer: host.metalLayer, at: t)
         let visible: @MainActor (NSView) -> Bool = { $0 === host }
         let before = HeroWatchdog.recoveries
-        HeroWatchdog.check(now: t + 0.5, onScreen: visible)
+        HeroWatchdog.check(now: t, onScreen: visible)   // the first tick after another test's clock: starts the grace period
+        HeroWatchdog.check(now: t + 1, onScreen: visible)
         #expect(owner.recovered == 0, "not stalled yet")
         HeroWatchdog.check(now: t + 2, onScreen: visible)
         #expect(owner.recovered == 1 && HeroWatchdog.recoveries == before + 1)
-        HeroWatchdog.check(now: t + 2.5, onScreen: visible)
+        HeroWatchdog.check(now: t + 3, onScreen: visible)
         #expect(owner.recovered == 1, "at most once per stall window")
         HeroWatchdog.check(now: t + 4, onScreen: visible)
-        #expect(owner.recovered == 2, "still stalled a window later")
+        #expect(owner.recovered == 2, "still stalled a window later: recovered again")
+        #expect(HeroWatchdog.recoveries == before + 1, "but the same stall is counted once, not every second")
+        for k in 5...40 { HeroWatchdog.check(now: t + Double(k), onScreen: visible) }
+        #expect(HeroWatchdog.recoveries == before + 2, "a stall that lasts half a minute counts again")
     }
 
     @Test func aDeliberatelyPausedVisibleHostIsNeverRecoveredOrCounted() {
@@ -181,13 +185,13 @@ struct HeroWatchdogTests {
         let visible: @MainActor (NSView) -> Bool = { $0 === host }
         HeroWatchdog.record(layer: host.metalLayer, at: t)
         let before = HeroWatchdog.recoveries
-        for k in 1...10 { HeroWatchdog.check(now: t + Double(k) * 6, onScreen: visible) }
+        for k in 1...59 { HeroWatchdog.check(now: t + Double(k), onScreen: visible) }
         #expect(owner.recovered == 0 && HeroWatchdog.recoveries == before, "a resting picture is not a stuck one")
         // It wakes up: the grace period starts at the wake, not at its last frame a minute ago.
         owner.expects = true
-        HeroWatchdog.check(now: t + 60.5, onScreen: visible)
+        HeroWatchdog.check(now: t + 60, onScreen: visible)
         #expect(owner.recovered == 0, "just resumed: not a stall yet")
-        HeroWatchdog.check(now: t + 62, onScreen: visible)
+        HeroWatchdog.check(now: t + 61, onScreen: visible)
         #expect(owner.recovered == 1 && HeroWatchdog.recoveries == before + 1, "wants frames, presents none: recovered")
     }
 
@@ -196,14 +200,27 @@ struct HeroWatchdogTests {
         let t = 6000.0
         let visible: @MainActor (NSView) -> Bool = { $0 === host }
         HeroWatchdog.record(layer: host.metalLayer, at: t)
-        HeroWatchdog.check(now: t + 0.5, onScreen: visible)   // a normal tick
+        HeroWatchdog.check(now: t + 1, onScreen: visible)   // a normal tick
         // The Mac slept (or main hung) for 40 s: the next tick comes late and no picture presented in between.
         HeroWatchdog.check(now: t + 40, onScreen: visible)
-        HeroWatchdog.check(now: t + 40.5, onScreen: visible)
+        HeroWatchdog.check(now: t + 41, onScreen: visible)
         #expect(owner.recovered == 0, "a late tick restarts the grace period")
-        HeroWatchdog.check(now: t + 41.5, onScreen: visible)
-        HeroWatchdog.check(now: t + 42.5, onScreen: visible)
+        HeroWatchdog.check(now: t + 42, onScreen: visible)
         #expect(owner.recovered == 1, "still no frames a normal while after the wake: a real stall")
+    }
+
+    /// A page build that blocks the main thread for 1.3 to 2.5 s: no frame and no tick, then the tick comes first. Not a stuck picture.
+    @Test func aShortMainThreadHangIsNotAStall() {
+        let (owner, host) = rig()
+        let t = 7000.0
+        let visible: @MainActor (NSView) -> Bool = { $0 === host }
+        HeroWatchdog.record(layer: host.metalLayer, at: t)
+        HeroWatchdog.check(now: t + 0.9, onScreen: visible)
+        HeroWatchdog.check(now: t + 2.5, onScreen: visible)   // 1.6 s late, 2.5 s without a frame
+        #expect(owner.recovered == 0 && HeroWatchdog.recoveries >= 0)
+        HeroWatchdog.record(layer: host.metalLayer, at: t + 2.6)
+        HeroWatchdog.check(now: t + 3.5, onScreen: visible)
+        #expect(owner.recovered == 0)
     }
 
     @Test func aFrameResetsTheClock() {
