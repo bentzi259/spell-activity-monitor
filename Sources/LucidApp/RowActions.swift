@@ -2,6 +2,7 @@ import LucidShared
 import AppKit
 import LucidCore
 import LucidInsight
+import LucidPanels
 
 /// What a table row stands for, looked up in the latest snapshot by id.
 enum RowTarget {
@@ -32,6 +33,19 @@ enum RowTarget {
         switch self {
         case .group(let g): return g.bundlePath ?? g.processes.first(where: { !$0.path.isEmpty })?.path
         case .process(let p): return p.path.isEmpty ? nil : p.path
+        }
+    }
+    /// The process the action acts on: the process itself, or an app's main process.
+    var actingProcess: ProcessRecord? {
+        switch self {
+        case .group(let g): return g.kind == .app ? ActionPolicy.mainProcess(of: g) : nil
+        case .process(let p): return p
+        }
+    }
+    func verdict(_ action: ProcessAction, signal: UnixSignal = .term) -> ActionVerdict {
+        switch self {
+        case .group(let g): return ActionPolicy.verdict(action, for: g, signal: signal)
+        case .process(let p): return ActionPolicy.verdict(action, for: p, signal: signal)
         }
     }
     var pidText: String? {
@@ -76,6 +90,21 @@ enum RowActions {
             }
             done(result)
         }
+    }
+
+    static func sample(_ target: RowTarget, thenForceQuit: Bool, window: NSWindow?) {
+        guard let p = target.actingProcess else { return }
+        var force: (@MainActor () -> ActionResult)?
+        if thenForceQuit { force = { execute(target, force: true) } }
+        ProcessActionUI.sample(name: target.name, process: p, window: window, thenForceQuit: force)
+    }
+    static func relaunch(_ target: RowTarget, window: NSWindow?) {
+        guard let p = target.actingProcess else { return }
+        ProcessActionUI.relaunch(name: target.name, process: p, window: window)
+    }
+    static func signal(_ sig: UnixSignal, _ target: RowTarget, window: NSWindow?) {
+        guard let p = target.actingProcess else { return }
+        ProcessActionUI.signal(sig, name: target.name, process: p, window: window)
     }
 
     private static func execute(_ target: RowTarget, force: Bool) -> ActionResult {

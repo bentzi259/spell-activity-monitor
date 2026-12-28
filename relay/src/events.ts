@@ -13,7 +13,7 @@ export const PAGES = [
   "overview", "apps", "processes", "cpu", "memory", "energy", "gpu", "disk", "network", "battery", "fans", "settings",
 ] as const;
 export const FEATURES = [
-  "speedTestRun", "speedTestAuto", "helperEnabled", "processQuit", "processForceQuit", "settingsOpened",
+  "speedTestRun", "speedTestAuto", "helperEnabled", "processQuit", "processForceQuit", "processSample", "processRelaunch", "processSignal", "settingsOpened",
   "reportProblem", "copyDiagnostics", "diagnose",
 ] as const;
 export const PERF_METRICS = ["launchTime", "frameDrop", "memoryPeak"] as const;

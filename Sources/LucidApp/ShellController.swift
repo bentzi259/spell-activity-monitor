@@ -181,6 +181,13 @@ final class ShellController: NSObject, NSToolbarDelegate, NSMenuItemValidation, 
         if item.action == #selector(goForward(_:)) { return canGoForward }
         if item.action == #selector(quitSelected(_:)) { return selectedTarget?.allowed.canQuit ?? false }
         if item.action == #selector(forceQuitSelected(_:)) { return selectedTarget?.allowed.canForceQuit ?? false }
+        if item.action == #selector(sampleSelected(_:)) { return selectedTarget?.verdict(.sample).allowed ?? false }
+        if item.action == #selector(sampleThenForceQuitSelected(_:)) {
+            guard let t = selectedTarget else { return false }
+            return t.verdict(.sample).allowed && t.allowed.canForceQuit
+        }
+        if item.action == #selector(relaunchSelected(_:)) { return selectedTarget?.verdict(.relaunch).allowed ?? false }
+        if item.action == #selector(sendSignalSelected(_:)) { return selectedTarget?.verdict(.signal).allowed ?? false }
         return true
     }
 
@@ -380,6 +387,23 @@ final class ShellController: NSObject, NSToolbarDelegate, NSMenuItemValidation, 
     @objc func forceQuitSelected(_ sender: Any?) {
         guard let t = selectedTarget else { return }
         RowActions.run(t, force: true, window: window) { _ in }
+    }
+
+    @objc func sampleSelected(_ sender: Any?) {
+        guard let t = selectedTarget else { return }
+        RowActions.sample(t, thenForceQuit: false, window: window)
+    }
+    @objc func sampleThenForceQuitSelected(_ sender: Any?) {
+        guard let t = selectedTarget else { return }
+        RowActions.sample(t, thenForceQuit: true, window: window)
+    }
+    @objc func relaunchSelected(_ sender: Any?) {
+        guard let t = selectedTarget else { return }
+        RowActions.relaunch(t, window: window)
+    }
+    @objc func sendSignalSelected(_ sender: Any?) {
+        guard let t = selectedTarget, let raw = (sender as? NSMenuItem)?.representedObject as? String, let s = UnixSignal(rawValue: raw) else { return }
+        RowActions.signal(s, t, window: window)
     }
 
     /// Test hooks: LUCID_SELECT=<name part> selects the first group or process whose name contains it.

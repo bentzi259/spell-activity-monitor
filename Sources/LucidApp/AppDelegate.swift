@@ -2,6 +2,7 @@ import AppKit
 import LucidDesign
 import LucidCore
 import LucidInsight
+import LucidPanels
 import LucidHelperKit
 import LucidShared
 import LucidReports
@@ -32,6 +33,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         PerfLog.start()
+        ProcessActionUI.onEvent = { event in
+            switch event {
+            case .sampled: TelemetryController.shared.feature(.processSample)
+            case .relaunched: TelemetryController.shared.feature(.processRelaunch)
+            case .signalled: TelemetryController.shared.feature(.processSignal)
+            case .failed(let what): LucidLog.warning(.processActionFailed, in: .app, what)
+            }
+        }
         GPUHold.startMonitoring()
         HeroPrewarm.start()
         ProcessTableController.heroFactory = { $0 == .energy ? EnergyTableHero() : MNHeroes.pane($0) ?? APHeroes.pane($0) }
@@ -306,7 +315,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         let proc = submenu("Process")
         item(proc, "Quit Process", #selector(ShellController.quitSelected(_:)), "q", [.command, .option], target: shell)
-        item(proc, "Force Quit Process", #selector(ShellController.forceQuitSelected(_:)), "q", [.command, .option, .shift], target: shell)
+        item(proc, "Quit & Reopen", #selector(ShellController.relaunchSelected(_:)), "r", [.command, .option], target: shell)
+        item(proc, "Force Quit Process", #selector(ShellController.forceQuitSelected(_:)), target: shell)   // no shortcut on purpose
+        proc.addItem(.separator())
+        item(proc, "Sample Process", #selector(ShellController.sampleSelected(_:)), "s", [.command, .option], target: shell)
+        item(proc, "Sample, then Force Quit\u{2026}", #selector(ShellController.sampleThenForceQuitSelected(_:)), target: shell)
+        proc.addItem(.separator())
+        let advanced = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
+        let advancedMenu = NSMenu(title: "Advanced")
+        let signalItem = NSMenuItem(title: "Send Signal", action: nil, keyEquivalent: "")
+        signalItem.submenu = ProcessActionUI.signalMenu(target: shell, action: #selector(ShellController.sendSignalSelected(_:)), enabled: true, reason: nil)
+        advancedMenu.addItem(signalItem)
+        advanced.submenu = advancedMenu
+        proc.addItem(advanced)
 
         let win = submenu("Window")
         item(win, "Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")

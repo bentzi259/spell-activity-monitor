@@ -886,6 +886,23 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
         add("Quit \(target.name)", #selector(menuQuit(_:)), enabled: allowed.canQuit, tip: reason)
         add("Force Quit \(target.name)", #selector(menuForceQuit(_:)), enabled: allowed.canForceQuit, tip: reason)
         menu.addItem(.separator())
+        let sampleV = target.verdict(.sample), relaunchV = target.verdict(.relaunch), signalV = target.verdict(.signal)
+        add("Sample \(target.name)", #selector(menuSample(_:)), enabled: sampleV.allowed, tip: sampleV.reason)
+        if let ap = target.actingProcess, ActionPolicy.bundlePath(ofExecutable: ap.path) != nil {
+            add("Quit & Reopen \(target.name)", #selector(menuRelaunch(_:)), enabled: relaunchV.allowed, tip: relaunchV.reason)
+        }
+        if sampleV.allowed && allowed.canForceQuit {
+            add("Sample, then Force Quit\u{2026}", #selector(menuSampleForceQuit(_:)))
+        }
+        let adv = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
+        let advMenu = NSMenu(title: "Advanced")
+        let sig = NSMenuItem(title: "Send Signal", action: nil, keyEquivalent: "")
+        sig.submenu = ProcessActionUI.signalMenu(target: self, action: #selector(menuSignal(_:)), enabled: signalV.allowed, reason: signalV.reason)
+        for i in sig.submenu?.items ?? [] { i.representedObject = [n.id, i.representedObject as? String ?? ""] }
+        advMenu.addItem(sig)
+        adv.submenu = advMenu
+        menu.addItem(adv)
+        menu.addItem(.separator())
         add("Reveal in Finder", #selector(menuReveal(_:)), enabled: target.filePath != nil, tip: "No file is known for this row")
         add("Copy Path", #selector(menuCopyPath(_:)), enabled: target.filePath != nil, tip: "No file is known for this row")
         if target.pidText != nil { add("Copy PID", #selector(menuCopyPID(_:))) }
@@ -902,6 +919,14 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
     @objc private func menuForceQuit(_ s: Any?) {
         guard let t = target(s) else { return }
         RowActions.run(t, force: true, window: outline.window) { _ in }   // the next sample shows the result
+    }
+    @objc private func menuSample(_ s: Any?) { if let t = target(s) { RowActions.sample(t, thenForceQuit: false, window: outline.window) } }
+    @objc private func menuSampleForceQuit(_ s: Any?) { if let t = target(s) { RowActions.sample(t, thenForceQuit: true, window: outline.window) } }
+    @objc private func menuRelaunch(_ s: Any?) { if let t = target(s) { RowActions.relaunch(t, window: outline.window) } }
+    @objc private func menuSignal(_ s: Any?) {
+        guard let pair = (s as? NSMenuItem)?.representedObject as? [String], pair.count == 2,
+              let t = RowTarget.find(pair[0], in: latest), let sig = UnixSignal(rawValue: pair[1]) else { return }
+        RowActions.signal(sig, t, window: outline.window)
     }
     @objc private func menuReveal(_ s: Any?) { if let t = target(s) { RowActions.reveal(t) } }
     @objc private func menuCopyPath(_ s: Any?) { if let p = target(s)?.filePath { RowActions.copy(p) } }

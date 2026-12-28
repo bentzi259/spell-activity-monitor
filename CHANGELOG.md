@@ -5,6 +5,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- **Sample** (Process menu, row menu, inspector More, ⌥⌘S): looks at what an app or process of yours is doing for 3 seconds and saves the report in `~/Library/Logs/Lucid/Samples`, with Reveal in Finder. Progress shows in the window title and the window stays usable. "Sample, then Force Quit" saves the report first.
+- **Quit & Reopen** (⌥⌘R, apps only): asks the app to quit, waits up to 10 seconds, then opens it again. If it does not quit, Lucid says so and does not force it.
+- **Send Signal** under Process › Advanced and the row menu: HUP, INT, USR1, USR2 and TERM, each with a one-line explanation; only for your own processes, with the same refusals as Quit. HUP, INT and TERM ask first.
+- Usage statistics gain three feature counters (`processSample`, `processRelaunch`, `processSignal`); see docs/PRIVACY.md.
+
+### Changed
+- Force Quit has no keyboard shortcut any more (it was ⇧⌥⌘Q), so it cannot be hit by accident. Quit stays ⌥⌘Q.
+
 ## [0.9.1] - 2026-12-24 (beta)
 
 ### Added
