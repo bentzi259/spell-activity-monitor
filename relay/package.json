@@ -1,8 +1,8 @@
 {
-  "name": "lucid-relay",
+  "name": "spell-relay",
   "version": "0.1.0",
   "private": true,
-  "description": "Cloudflare Worker that turns Lucid's automatic problem reports into GitHub issues",
+  "description": "Cloudflare Worker that turns Spell's automatic problem reports into GitHub issues",
   "license": "MIT",
   "type": "module",
   "scripts": {

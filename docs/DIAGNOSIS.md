@@ -1,6 +1,6 @@
 # Diagnosis rules
 
-Code: `Sources/LucidInsight/Diagnosis.swift`. Tests: `Tests/LucidInsightTests/DiagnosisTests.swift` (every rule fires, and
+Code: `Sources/SpellInsight/Diagnosis.swift`. Tests: `Tests/SpellInsightTests/DiagnosisTests.swift` (every rule fires, and
 does not fire at its edges; an idle Mac gives no findings) and `LiveDiagnosisTests.swift` (a live run).
 
 `Diagnosis.run(snapshot)` is pure: the same snapshot gives the same findings, with no AI and no network. Every number in a
@@ -24,7 +24,7 @@ place, and issues with real-world counter-examples are welcome.
 | `helper-approval` | helper switched off in Login Items | info | Without the helper, other users' and macOS processes have no numbers. Advice: turn it on in System Settings > General > Login Items & Extensions. |
 | `helper-not-answering` | helper enabled but silent | info | Usually macOS needs a fresh approval after an update. Advice: switch it off and on again. |
 
-A helper that was never installed gives no finding: Lucid works without it and the sidebar card explains the option.
+A helper that was never installed gives no finding: Spell works without it and the sidebar card explains the option.
 Thresholds are inclusive (`>=`); tests check the value just below and exactly at each one (the runaway rule uses a 1e-6 tolerance because history values are `Float`).
 
 ## Not done on purpose

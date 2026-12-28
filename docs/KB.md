@@ -1,12 +1,12 @@
 # Knowledge base (KB)
 
-Hand-written explanations of what a process is and why it can use CPU, memory, energy, disk or network. API in `LucidInsight` (no UI): `KB.entry(for: ProcessRecord)`, `KB.entry(for: GroupRecord)` (app groups: the entry of the main executable), `KB.entry(for: ProcessFacts)` (also uses launchd label and bundle id). `ProcessFacts.kbEntry` carries the entry; nothing has to show it.
+Hand-written explanations of what a process is and why it can use CPU, memory, energy, disk or network. API in `SpellInsight` (no UI): `KB.entry(for: ProcessRecord)`, `KB.entry(for: GroupRecord)` (app groups: the entry of the main executable), `KB.entry(for: ProcessFacts)` (also uses launchd label and bundle id). `ProcessFacts.kbEntry` carries the entry; nothing has to show it.
 
 ## Files and loading
 - Source of truth: `Resources/KB/*.json` (5 files). Edit these.
-- `scripts/gen-kb.sh` embeds them into `Sources/LucidInsight/KBData.swift` (raw string literals). Run it after every edit; a test fails when the two differ.
+- `scripts/gen-kb.sh` embeds them into `Sources/SpellInsight/KBData.swift` (raw string literals). Run it after every edit; a test fails when the two differ.
 - Embedded in the binary, so it loads the same way in `swift test`, in the .app (build-app.sh copies only binaries) and in the CLI tools. No resource bundle, nothing at the .app root.
-- Proof: `LucidProbe --kb-check [path]` (built into `build-kb/LucidProbe` by build-app.sh) prints the entry count and a lookup. The app binary links the same LucidInsight code and contains the data.
+- Proof: `SpellProbe --kb-check [path]` (built into `build-kb/SpellProbe` by build-app.sh) prints the entry count and a lookup. The app binary links the same SpellInsight code and contains the data.
 
 ## Schema v1 (* marks fields added after the first draft)
 File: `schema_version`, `verified_on {macos, date}`, optional `sources` table (id -> title, publisher, url, license), `entries`.

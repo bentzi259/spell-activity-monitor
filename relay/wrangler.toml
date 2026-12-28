@@ -1,10 +1,10 @@
-name = "lucid-relay"
+name = "spell-relay"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
 
 [vars]
 # The one repository the GitHub App is installed on.
-GITHUB_REPO = "bentzi259/lucid-activity-monitor"
+GITHUB_REPO = "bentzi259/spell-activity-monitor"
 # Set to "1" (dashboard or `wrangler deploy --var DISABLED:1`) to answer 410 to everything.
 DISABLED = "0"
 # All Durable Object state lives in the EU jurisdiction. The jurisdiction is part of the object id, so it must be set from the very first deploy.
@@ -23,6 +23,7 @@ class_name = "ReportStore"
 tag = "v1"
 new_sqlite_classes = ["ReportStore"]
 
+# The D1 database keeps its old name "lucid-events": D1 databases cannot be renamed (internal only).
 # Usage statistics (POST /v1/events) live in D1, jurisdiction "eu". Create the database FIRST with:
 #   npx wrangler d1 create lucid-events --jurisdiction eu
 # and paste its database_id below, then: npx wrangler d1 migrations apply lucid-events --remote

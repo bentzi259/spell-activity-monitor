@@ -2,14 +2,14 @@
   "__inputs": [
     {
       "name": "DS_INFINITY",
-      "label": "Lucid relay (Infinity)",
+      "label": "Spell relay (Infinity)",
       "type": "datasource",
       "pluginId": "yesoreyeram-infinity-datasource",
       "pluginName": "Infinity"
     }
   ],
-  "title": "Lucid usage",
-  "uid": "lucid-usage",
+  "title": "Spell usage",
+  "uid": "spell-usage",
   "schemaVersion": 39,
   "version": 1,
   "editable": true,
@@ -19,7 +19,7 @@
   },
   "refresh": "",
   "tags": [
-    "lucid"
+    "spell"
   ],
   "panels": [
     {
@@ -150,7 +150,7 @@
     },
     {
       "id": 3,
-      "title": "Lucid versions (installs)",
+      "title": "Spell versions (installs)",
       "type": "piechart",
       "datasource": {
         "type": "yesoreyeram-infinity-datasource",

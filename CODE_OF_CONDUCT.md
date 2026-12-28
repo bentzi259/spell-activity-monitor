@@ -61,7 +61,7 @@ representative at an online or offline event.
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
 reported to the community leaders responsible for enforcement through GitHub's
 private reporting form for this repository:
-<https://github.com/bentzi259/lucid-activity-monitor/security/advisories/new>
+<https://github.com/bentzi259/spell-activity-monitor/security/advisories/new>
 (choose "Code of conduct" in the title so it is routed correctly).
 All complaints will be reviewed and investigated promptly and fairly.
 

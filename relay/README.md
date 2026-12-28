@@ -1,11 +1,11 @@
-# Lucid relay
+# Spell relay
 
-A tiny [Cloudflare Worker](https://developers.cloudflare.com/workers/) that receives Lucid's automatic
+A tiny [Cloudflare Worker](https://developers.cloudflare.com/workers/) that receives Spell's automatic
 problem reports and turns them into GitHub issues. It runs on the **free** Cloudflare plan and needs no
-server of your own. Until a relay URL is configured, Lucid keeps reports on the Mac and sends nothing.
+server of your own. Until a relay URL is configured, Spell keeps reports on the Mac and sends nothing.
 
 ```
-Lucid app ──POST /v1/report──▶ Worker ──▶ Durable Object (SQLite) ──▶ GitHub App ──▶ one issue per problem
+Spell app ──POST /v1/report──▶ Worker ──▶ Durable Object (SQLite) ──▶ GitHub App ──▶ one issue per problem
             (fixed JSON)       validates   stores, counts, dedupes     (Issues only,
                                ≤ 8 KB      rate-limits                 one repo)
 ```
@@ -13,7 +13,7 @@ Lucid app ──POST /v1/report──▶ Worker ──▶ Durable Object (SQLite
 ## What it does
 
 - Accepts only `POST /v1/report` with a **strict JSON schema** (`src/schema.ts`): enums, numbers, a hex
-  signature, a random install UUID and, for crashes, `[imageUUID, offset]` pairs for Lucid's own binary.
+  signature, a random install UUID and, for crashes, `[imageUUID, offset]` pairs for Spell's own binary.
   Unknown fields, free text, wrong types and bodies over **8 KB** are rejected.
 - Stores each report in one SQLite-backed Durable Object. The **server's** clock decides the day, never the app's.
 - Opens a GitHub issue only when the same signature came from **at least 3 different network prefixes (IPv4 /24, IPv6 /48), with the first and last sighting at least 24 hours apart**. The install UUID is chosen by the app and is never trusted for this count, and a burst around UTC midnight does not count as two days.
@@ -36,7 +36,7 @@ Cloudflare and GitHub see the sender's IP address in transit like any web servic
 
 ## Usage statistics (`POST /v1/events`)
 
-A second endpoint takes batches of **usage events** (`daily`, `page`, `feature`, `perf`, `log`) with its own strict schema (`src/events.ts`, mirrored in `Sources/LucidReports/TelemetryEvent.swift`,
+A second endpoint takes batches of **usage events** (`daily`, `page`, `feature`, `perf`, `log`) with its own strict schema (`src/events.ts`, mirrored in `Sources/SpellReports/TelemetryEvent.swift`,
 a Swift test fails if the word lists differ). Bodies over 12 KB, more than 60 events, an invalid envelope are rejected; a single event with an unknown field or a value outside the fixed words is dropped and counted in the answer (`dropped`), the valid events of the request are kept (a request with no valid event is refused). A request is either all identified events
 (`daily`/`page`/`feature`, with the install id) or all anonymous ones (`perf`/`log`, no id).
 
@@ -66,7 +66,7 @@ Everything below is free.
 
 1. **Cloudflare account.** Sign up at <https://dash.cloudflare.com/sign-up>. No card is needed for Workers Free.
 2. **GitHub App.** GitHub › Settings › Developer settings › GitHub Apps › *New GitHub App*.
-   - Name: `Lucid Reports` (any free name). Homepage: the repository URL. Untick **Webhook › Active**.
+   - Name: `Spell Reports` (any free name). Homepage: the repository URL. Untick **Webhook › Active**.
    - Repository permissions: **Issues: Read and write**. Nothing else (Metadata read-only is added automatically).
    - Where can it be installed: *Only on this account*.
    - Create it, note the **App ID**, then *Generate a private key* (downloads a `.pem`).
@@ -84,15 +84,15 @@ Everything below is free.
    npx wrangler secret put IP_SALT                 # any long random string, e.g. `openssl rand -hex 32` (without it a random salt is kept in the store)
    npx wrangler deploy
    ```
-   The last command prints the Worker URL, `https://lucid-relay.<your-subdomain>.workers.dev`.
+   The last command prints the Worker URL, `https://spell-relay.<your-subdomain>.workers.dev`.
 6. **Give that URL to the app** (the relay URL setting in the app source) and build a release.
 7. **Check it:** `curl -i -X POST https://<worker-url>/v1/report -d '{}'` should answer `400`.
 8. **Delete the downloaded `.pem`** from your Mac once the secret is stored.
 
 ### Turning it off
 
-Cloudflare dashboard › Workers › `lucid-relay` › Settings › Variables › set `DISABLED` to `1`
-(or `npx wrangler deploy --var DISABLED:1`). Every request then gets `410` and Lucid stops sending.
+Cloudflare dashboard › Workers › `spell-relay` › Settings › Variables › set `DISABLED` to `1`
+(or `npx wrangler deploy --var DISABLED:1`). Every request then gets `410` and Spell stops sending.
 To remove everything, delete the Worker and uninstall the GitHub App.
 
 ## Develop and test

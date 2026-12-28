@@ -1,6 +1,6 @@
 // Strict usage-statistics schema for POST /v1/events. Same rules as the problem-report schema: every value is a
 // number in a fixed range or one of a fixed list of words. There is NO free-text field, so nothing a user (or an
-// attacker) types can reach the data set. The Swift side (Sources/LucidReports/TelemetryEvent.swift) mirrors these
+// attacker) types can reach the data set. The Swift side (Sources/SpellReports/TelemetryEvent.swift) mirrors these
 // lists exactly; a Swift test reads this file and fails if the two differ.
 
 export const FAMILIES = ["macbookpro", "macbookair", "macmini", "macstudio", "imac", "macpro", "vm", "other"] as const;

@@ -342,9 +342,9 @@ describe("github app auth", () => {
     const sig = "8".repeat(32);
     for (let n = 1; n <= 3; n++) await s.ingest(await parse(report({ signature: sig, installId: uuid(n) })), net(n), T0 + (n === 3 ? DAY : 0));
     const urls = calls.map((c) => `${c.method} ${c.url}`);
-    expect(urls[0]).toContain("/repos/bentzi259/lucid-activity-monitor/installation");
+    expect(urls[0]).toContain("/repos/bentzi259/spell-activity-monitor/installation");
     expect(urls[1]).toContain("POST https://api.github.com/app/installations/7/access_tokens");
-    expect(urls[2]).toContain("POST https://api.github.com/repos/bentzi259/lucid-activity-monitor/issues");
+    expect(urls[2]).toContain("POST https://api.github.com/repos/bentzi259/spell-activity-monitor/issues");
   });
   it("wraps a PKCS#1 key into PKCS#8", async () => {
     const pk = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, ["sign"]);
@@ -355,7 +355,7 @@ describe("github app auth", () => {
   });
 });
 
-// The app's report model is tested against this same file (Tests/LucidReportsTests/ReportSchemaTests.swift).
+// The app's report model is tested against this same file (Tests/SpellReportsTests/ReportSchemaTests.swift).
 import sharedFixture from "./fixtures/report.valid.json";
 import { validateReport } from "../src/schema";
 describe("shared fixture with the app", () => {

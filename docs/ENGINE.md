@@ -1,15 +1,15 @@
-# Engine (LucidCore) and table (LucidApp)
+# Engine (SpellCore) and table (SpellApp)
 
 How the numbers are produced and drawn. Measurements below were taken on one Apple silicon MacBook Pro and are examples, not guarantees.
 
-## Sampler (Sources/LucidCore)
+## Sampler (Sources/SpellCore)
 - `Sampler` is an actor on its own serial queue. `sample()` returns a `Snapshot` (groups, processes, system memory).
 - Per pass: `proc_listallpids`, then for own-uid pids one `proc_pid_rusage(RUSAGE_INFO_V6)`. Static data per pid
   (name, path, ppid, uid, start time from `sysctl KERN_PROC_PID`; responsible pid via dlsym
   `responsibility_get_pid_responsible_for_pid`; coalition id via `PROC_PIDCOALITIONINFO`; bundle name) is read once and
   cached. Other users' pids are re-read every 15 passes to catch pid reuse; own pids detect reuse from
   `ri_proc_start_abstime`.
-- Units: mach ticks -> ns with `mach_timebase_info` (checked against `ps -o time=`: `LucidBench cpucheck`).
+- Units: mach ticks -> ns with `mach_timebase_info` (checked against `ps -o time=`: `SpellBench cpucheck`).
   CPU cores = cpu ns delta / wall ns delta. Energy W = `ri_energy_nj` delta / wall ns delta. Disk B/s from
   `ri_diskio_bytesread + byteswritten`. A process seen for the first time uses its start as the previous reading
   (its counters were 0 then).
@@ -24,7 +24,7 @@ How the numbers are produced and drawn. Measurements below were taken on one App
   (`CFBundleDisplayName` / `CFBundleName`, cached). Group sums skip nil values; a group value is nil only when every
   child is nil, and `unavailableCount` says how many children are missing.
 
-## Table (Sources/LucidApp)
+## Table (Sources/SpellApp)
 - `ProcessTableController`: view-based NSOutlineView. Each tick updates `Node` values in place and refreshes only the
   visible cells (`rows(in: visibleRect)`, `view(atColumn:row:makeIfNecessary: false)`). `reloadData` happens only when the
   process set changes or the order changes, at most every 2 s, and never while the pointer is over the table (it is
@@ -35,16 +35,16 @@ How the numbers are produced and drawn. Measurements below were taken on one App
   4.5% of one core at 1 s and 2.7% at 2 s). Table cells, the sort and the Overview repaint about every 2 s, the diagnosis
   about every 3-4 s. Sampler sources due "every N s" are read when due within 250 ms, so tick jitter does not skip them.
   History keeps one-second slots; a 2 s tick fills two.
-- Test hooks (AppDelegate, environment; they work only with the diagnostics switch, see HELPER.md "Diagnostics switch"; files are written only under the temporary folder, `~/Library/Caches` or `~/Library/Logs`): `LUCID_EXPAND_ALL=1`, `LUCID_SNAPSHOT=/abs/path.png` (PNG of the window content
+- Test hooks (AppDelegate, environment; they work only with the diagnostics switch, see HELPER.md "Diagnostics switch"; files are written only under the temporary folder, `~/Library/Caches` or `~/Library/Logs`): `SPELL_EXPAND_ALL=1`, `SPELL_SNAPSHOT=/abs/path.png` (PNG of the window content
   after 5 s, prints the row count). Both also make the app sample while macOS reports the window as
-  occluded. Otherwise a fully occluded window skips sampling. `LUCID_FRONT=<n>` (implied by LUCID_SNAPSHOT) floats the
+  occluded. Otherwise a fully occluded window skips sampling. `SPELL_FRONT=<n>` (implied by SPELL_SNAPSHOT) floats the
   window on the current Space, also over a full-screen app, as an accessory app, never key and click-through, shifted
   n x 60 pt: a window on another Space is not drawn and its capture is blank. The capture hides macOS 26 scroll-edge
   pockets (backdrop/portal layers): drawn with `cacheDisplay` they clear the whole bitmap.
-- Measurement switches: `LUCID_TICK_S=<s>` (tick length), `LUCID_PROFILE=1` (per-part and per-thread CPU every 60 s),
-  `LUCID_SKIP=sidebar,table,card,insp,subtitle,spark,cells,strip`, `LUCID_SOURCES_OFF=network,power,gpu,details,smc,hid,
-  history,cpuHost`, `LUCID_NO_HELPER=1`, `LUCID_NO_APPLY=1`, `LUCID_ALWAYS_SAMPLE=1`, `LUCID_REFRESH_TICKS=<n>`,
-  `LUCID_RELOAD=1` (reload the table on every re-sort, the old way), `LUCID_EXACT_SORT=1` (sort on raw values).
+- Measurement switches: `SPELL_TICK_S=<s>` (tick length), `SPELL_PROFILE=1` (per-part and per-thread CPU every 60 s),
+  `SPELL_SKIP=sidebar,table,card,insp,subtitle,spark,cells,strip`, `SPELL_SOURCES_OFF=network,power,gpu,details,smc,hid,
+  history,cpuHost`, `SPELL_NO_HELPER=1`, `SPELL_NO_APPLY=1`, `SPELL_ALWAYS_SAMPLE=1`, `SPELL_REFRESH_TICKS=<n>`,
+  `SPELL_RELOAD=1` (reload the table on every re-sort, the old way), `SPELL_EXACT_SORT=1` (sort on raw values).
 
 ## Table re-sort (CPU cut)
 
@@ -66,7 +66,7 @@ layout after it). Three changes, all in `ProcessTableController`:
 
 A/B, same scratch build (no helper data), window visible, 2 rounds of 60 s, % of one core:
 
-| View | Old (`LUCID_RELOAD=1 LUCID_EXACT_SORT=1`) | Edits, raw sort | New |
+| View | Old (`SPELL_RELOAD=1 SPELL_EXACT_SORT=1`) | Edits, raw sort | New |
 |---|---|---|---|
 | Apps (Docker selected) | 3.57 | — | 1.67 |
 | Processes (WindowServer selected) | 3.72 | 3.55 (refused: >150 changes) | 1.61 |
@@ -80,9 +80,9 @@ the re-sort, layout), sampler thread 80 (~0.27%: per-process rusage for ~700 pid
 thread 62 (~0.21%: the framework builds a dictionary per connection snapshot; `NStatSourceQueryDescription` per new
 source exists but its signature is undocumented, not tried). Helper not included (scratch builds get no helper data).
 
-Measuring trap: `LUCID_PROFILE` thread labels name a pool thread by the dispatch queue it served last, so the sampler
+Measuring trap: `SPELL_PROFILE` thread labels name a pool thread by the dispatch queue it served last, so the sampler
 and NetworkStatistics work shows up as "_NSAsynchronousPreparation queue" (0.4-0.6%). Use `sample <pid> 30` for per-queue cost.
-Test hooks added: `LUCID_SELECT=pid:<n>`, `LUCID_SELECT_WAIT=<s>`; the snapshot line prints `selectedPorts=`.
+Test hooks added: `SPELL_SELECT=pid:<n>`, `SPELL_SELECT_WAIT=<s>`; the snapshot line prints `selectedPorts=`.
 
 ## Energy: what is compared with top
 `top`'s POWER is close to %CPU plus a wakeup term. Our primary energy number is watts from
@@ -90,7 +90,7 @@ Test hooks added: `LUCID_SELECT=pid:<n>`, `LUCID_SELECT_WAIT=<s>`; the snapshot 
 comparable formula for POWER is `100 x cpu cores` (our CPU %), with wakeups/s as the residual term. Activity
 Monitor's weights are in /usr/share/pmenergy/default.plist (`kcpu_time 1.0`, `kcpu_wakeups 2.0e-4`, ...); the exact
 unit scaling is not published, so no "impact" number is shown.
-`LucidBench compare` prints both side by side and the correlations.
+`SpellBench compare` prints both side by side and the correlations.
 
 ## Bench
 - `scripts/bench-sampler.sh [--fast]`: 30 passes, wall and CPU ms per pass.
@@ -118,12 +118,12 @@ unit scaling is not published, so no "impact" number is shown.
   last second) triggers one `fresh()` call (bounded wait) and is patched in. Failures back off 1, 2, 4 .. 15 s.
   Health: status from SMAppService + answers: `.enabled` with 2+ failed calls = `.enabledNotAnswering` (simulated with
   `--engine-check --dead-sim`: unknown on call 1, enabledNotAnswering from call 2). When the snapshot has not advanced
-  the last rates are kept (no flicker to nil). `PrivilegedSourceFactory.make()` (LucidHelperKit) returns a client only
+  the last rates are kept (no flicker to nil). `PrivilegedSourceFactory.make()` (SpellHelperKit) returns a client only
   inside the installed app bundle.
 - SMC trap: reading the float with `withUnsafeBytes(of:&b){ $0.load(as: Float.self) }` returned 0 in release builds
   (not in debug); the bit pattern of the first word is used instead.
 - Hook `--engine-check` (diagnostics switch, installed app only): a 10 s run with the real helper that prints the sampler's cost and accuracy numbers.
-- `LucidBench bench [--fast] [--passes=N] [--sources=a,b] [--ablate]`, `dump`, `compare` (now also CPU % per own pid vs top).
+- `SpellBench bench [--fast] [--passes=N] [--sources=a,b] [--ablate]`, `dump`, `compare` (now also CPU % per own pid vs top).
 
 ## App grouping: temporary copies of an app
 

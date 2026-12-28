@@ -1,36 +1,37 @@
 # Changelog
 
-All notable changes to Lucid are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+All notable changes to Spell are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
 ### Added
-- **Sample** (Process menu, row menu, inspector More, ⌥⌘S): looks at what an app or process of yours is doing for 3 seconds and saves the report in `~/Library/Logs/Lucid/Samples`, with Reveal in Finder. Progress shows in the window title and the window stays usable. "Sample, then Force Quit" saves the report first.
-- **Quit & Reopen** (⌥⌘R, apps only): asks the app to quit, waits up to 10 seconds, then opens it again. If it does not quit, Lucid says so and does not force it.
+- **Sample** (Process menu, row menu, inspector More, ⌥⌘S): looks at what an app or process of yours is doing for 3 seconds and saves the report in `~/Library/Logs/Spell/Samples`, with Reveal in Finder. Progress shows in the window title and the window stays usable. "Sample, then Force Quit" saves the report first.
+- **Quit & Reopen** (⌥⌘R, apps only): asks the app to quit, waits up to 10 seconds, then opens it again. If it does not quit, Spell says so and does not force it.
 - **Send Signal** under Process › Advanced and the row menu: HUP, INT, USR1, USR2 and TERM, each with a one-line explanation; only for your own processes, with the same refusals as Quit. HUP, INT and TERM ask first.
 - Usage statistics gain three feature counters (`processSample`, `processRelaunch`, `processSignal`); see docs/PRIVACY.md.
-- **Quit, Force Quit and Restart service for processes that belong to root or another user.** macOS asks for your administrator password for each action (lock icon in the menu and inspector); Lucid runs one fixed command and refuses macOS's own processes, `launchd`, `kernel_task`, `WindowServer`, `loginwindow`, itself and its helper. A closed password dialog does nothing. The root helper stays read-only. New anonymous feature words `adminQuit`, `adminForceQuit`, `serviceRestart` (the relay must be updated first; see docs/PRIVACY.md).
-- **Don't start at login** for your own background agents (the launch agents in `~/Library/LaunchAgents` and `/Library/LaunchAgents`). The inspector says "Started at login by <app> (<label>)" and what it does; one button stops it now and keeps it from starting at login, with no password. Never offered for Apple's own jobs or Lucid itself. Settings › General › **Turned off by Lucid** lists them with **Turn back on** and a link to Login Items; Lucid checks on launch and hourly and says in that list when an agent turned itself back on. Two new usage-statistics feature names (`loginAgentOff`, `loginAgentOn`; no labels are sent).
+- **Quit, Force Quit and Restart service for processes that belong to root or another user.** macOS asks for your administrator password for each action (lock icon in the menu and inspector); Spell runs one fixed command and refuses macOS's own processes, `launchd`, `kernel_task`, `WindowServer`, `loginwindow`, itself and its helper. A closed password dialog does nothing. The root helper stays read-only. New anonymous feature words `adminQuit`, `adminForceQuit`, `serviceRestart` (the relay must be updated first; see docs/PRIVACY.md).
+- **Don't start at login** for your own background agents (the launch agents in `~/Library/LaunchAgents` and `/Library/LaunchAgents`). The inspector says "Started at login by <app> (<label>)" and what it does; one button stops it now and keeps it from starting at login, with no password. Never offered for Apple's own jobs or Spell itself. Settings › General › **Turned off by Spell** lists them with **Turn back on** and a link to Login Items; Spell checks on launch and hourly and says in that list when an agent turned itself back on. Two new usage-statistics feature names (`loginAgentOff`, `loginAgentOn`; no labels are sent).
 
 ### Fixed
 - Usage statistics: one daily ping per day (it was one per launch), no longer lost when the first-launch answer comes after 30 seconds, and the helper state is no longer reported as "unknown" just because the window was hidden. Sends no longer wait for one hourly timer: a check every 15 minutes, after wake, when the network returns, and at the end of a back-off. An unreadable event no longer empties the queue; the relay keeps the valid events of a request.
 - The picture watchdog no longer counts a main-thread hang or the same stall every second; a Cosmos picture without a display link is restarted. Enabling the helper no longer logs the normal "needs approval" step as an error.
 
 ### Changed
+- Lucid is now **Spell**. New bundle ID: settings start fresh and the optional helper must be installed again (the old one can be removed with scripts/uninstall.sh --legacy).
 - Force Quit has no keyboard shortcut any more (it was ⇧⌥⌘Q), so it cannot be hit by accident. Quit stays ⌥⌘Q.
 
 ## [0.9.1] - 2026-12-24 (beta)
 
 ### Added
 - Speed test on the Network page: download, upload and responsiveness in plain words, with the previous result. Uses Apple's `networkQuality` and Apple's servers. Runs by itself when you open Network and the last test is over an hour old, and once a day in the background. Never on a hotspot or in Low Data Mode; off switch in Settings › Network.
-- Optional anonymous **usage statistics** (Mac family, chip, macOS and Lucid version, pages and features used, performance buckets, error-code counts) next to the problem reports. One first-launch question ("Share anonymously" / "Don't share") covers both; each has its own switch in Settings › Privacy, which also offers **Show what is sent** and **Reset install ID**. Fixed words and numbers only, a stable random install ID, capped at ~100 events a day, nothing sent before you answer. Stored in the EU. See [docs/PRIVACY.md](docs/PRIVACY.md).
+- Optional anonymous **usage statistics** (Mac family, chip, macOS and Spell version, pages and features used, performance buckets, error-code counts) next to the problem reports. One first-launch question ("Share anonymously" / "Don't share") covers both; each has its own switch in Settings › Privacy, which also offers **Show what is sent** and **Reset install ID**. Fixed words and numbers only, a stable random install ID, capped at ~100 events a day, nothing sent before you answer. Stored in the EU. See [docs/PRIVACY.md](docs/PRIVACY.md).
 - Relay: `POST /v1/events` (D1, EU jurisdiction, 90-day retention), a private token-protected stats endpoint and a Grafana dashboard (`relay/DASHBOARD.md`).
-- `LucidLog`: one typed logging wrapper over `os.Logger` (subsystem `io.github.bentzi259.lucid`); failures route through it and only their codes are counted.
-- After a crash, Lucid offers once per crash to open a pre-filled GitHub issue.
+- `SpellLog`: one typed logging wrapper over `os.Logger` (subsystem `io.github.bentzi259.spell`); failures route through it and only their codes are counted.
+- After a crash, Spell offers once per crash to open a pre-filled GitHub issue.
 
 ### Changed
-- Settings is a standard tabbed window (General, Network, Helper, Privacy), with **Open Lucid at login**. The smarter-process-name switches moved to Privacy.
+- Settings is a standard tabbed window (General, Network, Helper, Privacy), with **Open Spell at login**. The smarter-process-name switches moved to Privacy.
 - "No analytics" in the README and privacy notes is replaced with the optional, visible statistics described above.
 
 ### Fixed
@@ -54,6 +55,6 @@ First public beta.
 - The first open needs *Open Anyway* in System Settings › Privacy & Security.
 - Sensor names are verified on a limited set of Macs; please report wrong or missing readings.
 
-[Unreleased]: https://github.com/bentzi259/lucid-activity-monitor/compare/v0.9.1...HEAD
-[0.9.1]: https://github.com/bentzi259/lucid-activity-monitor/compare/v0.9.0...v0.9.1
-[0.9.0]: https://github.com/bentzi259/lucid-activity-monitor/releases/tag/v0.9.0
+[Unreleased]: https://github.com/bentzi259/spell-activity-monitor/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/bentzi259/spell-activity-monitor/compare/v0.9.0...v0.9.1
+[0.9.0]: https://github.com/bentzi259/spell-activity-monitor/releases/tag/v0.9.0

@@ -1,4 +1,4 @@
-# Lucid usage dashboard (private, Grafana Cloud free)
+# Spell usage dashboard (private, Grafana Cloud free)
 
 The numbers live in D1 (EU jurisdiction) behind the relay. Grafana Cloud reads them through the relay's **private** endpoint
 `GET /v1/stats/<name>` with a bearer token. There is no public statistics page, and no SQL can be sent: the Worker runs only the named queries in `src/stats.ts`.
@@ -32,7 +32,7 @@ curl -s -o /dev/null -w "%{http_code}\n" "https://<worker-url>/v1/stats/daily_ac
 | Panel | Query name | Counts |
 |---|---|---|
 | Active installs, daily active installs | `active_installs`, `daily_active` | distinct install ids with a `daily` ping |
-| Lucid versions, macOS versions, Mac families, chips, helper, Overview picture, Motion, appearance | `versions`, `macos`, `families`, `chips`, `helper`, `pictures`, `motion`, `appearance` | distinct installs per value, from the `daily` pings in the range |
+| Spell versions, macOS versions, Mac families, chips, helper, Overview picture, Motion, appearance | `versions`, `macos`, `families`, `chips`, `helper`, `pictures`, `motion`, `appearance` | distinct installs per value, from the `daily` pings in the range |
 | Feature use, page views, page views per day | `features`, `pages`, `page_views_daily` | events (one per feature/page per install per day) |
 | Performance buckets | `perf` | rows per metric and bucket (0 best, 9 worst) |
 | Error / warning codes over time, top codes | `logs_daily`, `logs_top` | sum of counts per code and level |

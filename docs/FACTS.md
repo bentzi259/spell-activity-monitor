@@ -1,6 +1,6 @@
 # Facts layer
 
-Code: `Sources/LucidInsight/Facts.swift` (`FactsProvider`, an actor). Tests: `Tests/LucidInsightTests/FactsTests.swift`.
+Code: `Sources/SpellInsight/Facts.swift` (`FactsProvider`, an actor). Tests: `Tests/SpellInsightTests/FactsTests.swift`.
 Local only: no network, no AI, no shell per call.
 
 ## Where each fact comes from

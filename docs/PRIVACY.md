@@ -1,26 +1,26 @@
 # Privacy
 
-Lucid runs on your Mac and reads your Mac. This page says exactly what it reads, what (if anything) leaves
+Spell runs on your Mac and reads your Mac. This page says exactly what it reads, what (if anything) leaves
 the machine, where it goes, and how to stop it.
 
-**Short version:** Lucid never sends process names, app names, file paths, user names, window titles, network
+**Short version:** Spell never sends process names, app names, file paths, user names, window titles, network
 addresses or anything you typed. The only thing that can leave your Mac is an anonymous *problem report* made
 of fixed numbers and labels, sent **only if you chose "Send automatically"** on first launch. Reports end up
 in **public** GitHub issues, so they are designed to be harmless in public.
 
-## What Lucid reads on your Mac
+## What Spell reads on your Mac
 
 Everything stays on the Mac and is shown only in the app window:
 
 - Running processes: names, CPU, memory, disk and network use, and which app owns them.
 - Hardware sensors: temperatures, fans, power, battery, GPU, memory pressure and storage.
 - Optionally, through the privileged helper (you approve it in System Settings): the sensor readings that need root.
-  The helper is read-only and answers only the Lucid app; see [SECURITY.md](../SECURITY.md).
+  The helper is read-only and answers only the Spell app; see [SECURITY.md](../SECURITY.md).
 - Optionally, on-device Apple Intelligence to explain what a process does. That runs on your Mac and nothing is sent.
 
-Lucid has no account and no advertising. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two and the speed test, it makes no network connections of its own.
+Spell has no account and no advertising. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two and the speed test, it makes no network connections of its own.
 
-- **Speed test:** the Network page can measure your line with macOS's own `networkQuality` tool, which contacts Apple's test servers. Lucid sends nothing about you. A test runs by itself when you open the Network page and the last one is over an hour old, and once a day in the background (only on Wi-Fi or Ethernet, on power, off Low Power Mode and when the network is quiet). It never runs on a hotspot or in Low Data Mode, and only while Lucid is open. A test downloads as fast as your line allows for up to 10 seconds. Turn it off in Settings › Network, or with `defaults write io.github.bentzi259.lucid SpeedTestAuto -bool false`. The last 10 results stay on your Mac in `~/Library/Application Support/Lucid/speed-results.json`.
+- **Speed test:** the Network page can measure your line with macOS's own `networkQuality` tool, which contacts Apple's test servers. Spell sends nothing about you. A test runs by itself when you open the Network page and the last one is over an hour old, and once a day in the background (only on Wi-Fi or Ethernet, on power, off Low Power Mode and when the network is quiet). It never runs on a hotspot or in Low Data Mode, and only while Spell is open. A test downloads as fast as your line allows for up to 10 seconds. Turn it off in Settings › Network, or with `defaults write io.github.bentzi259.spell SpeedTestAuto -bool false`. The last 10 results stay on your Mac in `~/Library/Application Support/Spell/speed-results.json`.
 
 ## Usage statistics
 
@@ -37,7 +37,7 @@ Every value is a number in a fixed range or one of a fixed list of words; there 
 | Event | Fields | When |
 |---|---|---|
 | (every request) | `appVersion`, `build`, `macOS` (major.minor only, e.g. `26.1`) | with each batch |
-| `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores (`cpuP`: the cores macOS names Super or Performance), efficiency cores (`cpuE`: the cores it names Efficiency; the M5 Pro / Max have none), GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day (every UTC day while Lucid runs) |
+| `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores (`cpuP`: the cores macOS names Super or Performance), efficiency cores (`cpuE`: the cores it names Efficiency; the M5 Pro / Max have none), GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day (every UTC day while Spell runs) |
 | `page` | which page was opened: `overview`, `apps`, `processes`, `cpu`, `memory`, `energy`, `gpu`, `disk`, `network`, `battery`, `fans`, `settings` | once per page per day |
 | `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `processSample`, `processRelaunch`, `processSignal`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose`, `adminQuit`, `adminForceQuit`, `serviceRestart`, `loginAgentOff`, `loginAgentOn` | once per feature per day |
 | `perf` | `launchTime`, `frameDrop`, `memoryPeak` as a bucket number 0 to 9 (not the measured value) | on about half of the days, once |
@@ -47,15 +47,15 @@ The install ID (see below) travels only with `daily`, `page` and `feature`. `per
 
 ### Caps
 
-One daily ping, at most 30 log rows and about 100 events a day, sent in batches (a check every 15 minutes, shortly after wake, when the network comes back, and when you quit). Events wait on disk in `~/Library/Application Support/Lucid/telemetry` for at most 7 days. After a failed send Lucid waits 1, 2, 4 … minutes (at most 6 hours). If the relay ever answers `410 Gone`, Lucid stops sending for good. Development builds, test runs and builds that point at the placeholder relay record and send nothing.
+One daily ping, at most 30 log rows and about 100 events a day, sent in batches (a check every 15 minutes, shortly after wake, when the network comes back, and when you quit). Events wait on disk in `~/Library/Application Support/Spell/telemetry` for at most 7 days. After a failed send Spell waits 1, 2, 4 … minutes (at most 6 hours). If the relay ever answers `410 Gone`, Spell stops sending for good. Development builds, test runs and builds that point at the placeholder relay record and send nothing.
 
 ### The install ID
 
-A random UUID made once on your Mac and kept; it is **not** derived from your Mac, name or Apple ID and it **does not rotate**, so the maintainer can tell a returning Mac from a new one (daily and monthly active installs). **Settings › Privacy › Reset install ID** (or `defaults delete io.github.bentzi259.lucid UsageStatsInstallID`) makes a new one; the old one cannot be linked to it.
+A random UUID made once on your Mac and kept; it is **not** derived from your Mac, name or Apple ID and it **does not rotate**, so the maintainer can tell a returning Mac from a new one (daily and monthly active installs). **Settings › Privacy › Reset install ID** (or `defaults delete io.github.bentzi259.spell UsageStatsInstallID`) makes a new one; the old one cannot be linked to it.
 
 ### Where it goes and how long it is kept
 
-HTTPS to the Lucid relay (a Cloudflare Worker, source in [`relay/`](../relay)). The relay writes each event to a database in Cloudflare **D1 restricted to the EU jurisdiction**, and its state lives in a Durable Object in the EU jurisdiction. Rows are deleted after **90 days** by a daily job. Cloudflare sees your IP address while the request travels; the relay does not store it (a keyed hash of your network prefix is kept for 2 days only to rate-limit abuse). The numbers are read only by the maintainer, through a private, token-protected endpoint; there is no public statistics page.
+HTTPS to the Spell relay (a Cloudflare Worker, source in [`relay/`](../relay)). The relay writes each event to a database in Cloudflare **D1 restricted to the EU jurisdiction**, and its state lives in a Durable Object in the EU jurisdiction. Rows are deleted after **90 days** by a daily job. Cloudflare sees your IP address while the request travels; the relay does not store it (a keyed hash of your network prefix is kept for 2 days only to rate-limit abuse). The numbers are read only by the maintainer, through a private, token-protected endpoint; there is no public statistics page.
 
 ### Never sent
 
@@ -63,20 +63,20 @@ Process names, app names, file paths, window titles, your user name, your Mac's 
 
 ### How to turn it off
 
-Settings › Privacy › *Usage statistics*, or `defaults write io.github.bentzi259.lucid UsageStatsEnabled -bool false`. To be asked again: `defaults delete io.github.bentzi259.lucid UsageStatsEnabled`.
+Settings › Privacy › *Usage statistics*, or `defaults write io.github.bentzi259.spell UsageStatsEnabled -bool false`. To be asked again: `defaults delete io.github.bentzi259.spell UsageStatsEnabled`.
 
 ## Problem reports
 
 ### When one is created
 
-Only when something goes wrong in Lucid itself: a crash, a hang, a sensor that failed to read, the sensor
+Only when something goes wrong in Spell itself: a crash, a hang, a sensor that failed to read, the sensor
 watchdog having to rebuild, or the helper not answering.
 
 ### How crashes are found
 
-On the next launch Lucid reads its own crash file in `~/Library/Logs/DiagnosticReports` (only files named `Lucid-*.ips`) and keeps just the
+On the next launch Spell reads its own crash file in `~/Library/Logs/DiagnosticReports` (only files named `Spell-*.ips`) and keeps just the
 fields listed below. The raw file is never sent: it contains a per-machine identifier, your user name and the paths of everything loaded.
-(Apple's MetricKit was tried first and delivers nothing to an ad-hoc-signed app that is not from the App Store, so Lucid does not use it.)
+(Apple's MetricKit was tried first and delivers nothing to an ad-hoc-signed app that is not from the App Store, so Spell does not use it.)
 Reports are only sent from an installed release build in `/Applications`, never from development builds.
 
 ### The first-launch choice
@@ -91,7 +91,7 @@ Reports waiting on disk are capped at 50 and 30 days, and the app sends at most 
 
 ### After a crash
 
-If Lucid finds a new crash file of its own on launch, it asks once per crash: "Lucid quit unexpectedly last time. Help fix it?" **Report on GitHub…** opens a pre-filled GitHub issue (version, macOS, Mac model and chip, the crash signature and Lucid's own frames) that you can read and edit before you submit; **Not now** does nothing. Nothing is sent by Lucid itself.
+If Spell finds a new crash file of its own on launch, it asks once per crash: "Spell quit unexpectedly last time. Help fix it?" **Report on GitHub…** opens a pre-filled GitHub issue (version, macOS, Mac model and chip, the crash signature and Spell's own frames) that you can read and edit before you submit; **Not now** does nothing. Nothing is sent by Spell itself.
 
 ### What a report contains
 
@@ -120,10 +120,10 @@ Only these fields, all fixed numbers or labels (there is no free-text field at a
 
 - `kind` is one of `crash`, `hang`, `sensorFailure`, `watchdog`, `helperDown`.
 - `signature` is a hash that groups identical problems together.
-- `frames` (crashes and hangs only) are pairs of *the identifier of Lucid's own program file* and *a position inside it*.
-  Only Lucid's own code appears; frames from macOS or other apps are dropped on your Mac before sending.
+- `frames` (crashes and hangs only) are pairs of *the identifier of Spell's own program file* and *a position inside it*.
+  Only Spell's own code appears; frames from macOS or other apps are dropped on your Mac before sending.
 - `installId` is a random number made on first launch. It is not derived from your Mac, name or Apple ID, and
-  it lets us count "3 different Macs" instead of "1 Mac, 3 times". Delete it by resetting Lucid's settings.
+  it lets us count "3 different Macs" instead of "1 Mac, 3 times". Delete it by resetting Spell's settings.
 - `timestamp` is the time the problem happened. The relay uses its own clock for everything else.
 
 ### What a report never contains
@@ -134,11 +134,11 @@ The relay rejects any report with an unknown field, a value outside the allowed 
 
 ### Where it goes
 
-1. Lucid sends it over HTTPS to the **Lucid relay**, a small Cloudflare Worker (source: [`relay/`](../relay)).
+1. Spell sends it over HTTPS to the **Spell relay**, a small Cloudflare Worker (source: [`relay/`](../relay)).
 2. The relay stores it, and **only when the same problem has come from at least 3 different installs on at least 2 different days**
    it opens (or updates) a **public GitHub issue** in this repository, labelled `auto-report`. The issue is written by
    the relay from the fields above; it shows counts per macOS version, model and chip, never one person's report.
-3. Cloudflare and GitHub necessarily see your IP address while the request travels, like any website. Lucid and the relay do not store it
+3. Cloudflare and GitHub necessarily see your IP address while the request travels, like any website. Spell and the relay do not store it
    (the relay keeps a salted hash for 2 days only to rate-limit abuse).
 
 ### How long it is kept
@@ -152,10 +152,10 @@ The relay rejects any report with an unknown field, a value outside the allowed 
 - **Settings › Privacy › Problem reports**, switch off.
 - Or in Terminal:
   ```sh
-  defaults write io.github.bentzi259.lucid ReportsEnabled -bool false
+  defaults write io.github.bentzi259.spell ReportsEnabled -bool false
   ```
-  To go back to being asked on next launch: `defaults delete io.github.bentzi259.lucid ReportsEnabled`.
-- If the relay is ever switched off by the maintainer, it answers `410 Gone` and Lucid stops sending by itself.
+  To go back to being asked on next launch: `defaults delete io.github.bentzi259.spell ReportsEnabled`.
+- If the relay is ever switched off by the maintainer, it answers `410 Gone` and Spell stops sending by itself.
 - Development and CI builds never send reports.
 
 Turning it off stops all future reports. A report that is already part of a public issue is only a count in a table; to ask for
@@ -164,5 +164,5 @@ something to be removed, open an issue or use the contact below.
 ## Contact
 
 For privacy or security questions use GitHub's **private vulnerability reporting**:
-<https://github.com/bentzi259/lucid-activity-monitor/security/advisories/new>.
+<https://github.com/bentzi259/spell-activity-monitor/security/advisories/new>.
 For everything else, open an issue.

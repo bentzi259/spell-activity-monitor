@@ -3,8 +3,8 @@
 ## Reporting a vulnerability
 
 Please report security problems **privately** with GitHub's private vulnerability reporting:
-<https://github.com/bentzi259/lucid-activity-monitor/security/advisories/new>.
-Do not open a public issue or pull request for a vulnerability. Include the Lucid version, macOS version, and steps to reproduce.
+<https://github.com/bentzi259/spell-activity-monitor/security/advisories/new>.
+Do not open a public issue or pull request for a vulnerability. Include the Spell version, macOS version, and steps to reproduce.
 
 This is a free project maintained in spare time. We aim to acknowledge a report within **7 days** and to fix confirmed
 high-severity issues within **30 days**, and we will credit you in the release notes unless you prefer not to be named.
@@ -15,13 +15,13 @@ Only the latest release receives fixes.
 
 ## The privileged helper: what it may and may not do
 
-Lucid can install an optional helper, `LucidHelper`, as a launch daemon (registered with `SMAppService`, approved by the user in
+Spell can install an optional helper, `SpellHelper`, as a launch daemon (registered with `SMAppService`, approved by the user in
 System Settings › Login Items). It runs as **root** only to read sensor data that macOS does not expose to normal apps.
 
 The helper **may**:
 
 - Read hardware sensor values (temperatures, fan speeds, power, GPU/CPU counters) and answer a fixed list of read-only requests.
-- Answer only the Lucid app: it checks every XPC caller: the system enforces a code-signing requirement before any message arrives, and the helper also requires that the
+- Answer only the Spell app: it checks every XPC caller: the system enforces a code-signing requirement before any message arrives, and the helper also requires that the
   caller runs from the expected path in `/Applications`.
 
 The helper **may not**, and has no code to:
@@ -31,24 +31,24 @@ The helper **may not**, and has no code to:
 - Open network connections.
 - Accept connections from any other process, or accept requests that carry paths, commands or free-form strings. Its whole interface is two read-only calls: `ping` and `sampleAll`.
 
-The helper stays read-only forever. Acting on a process that belongs to root or another user is a separate, visible path: Lucid asks macOS for your administrator password for **each action** (the system's own dialog, through `osascript` with administrator privileges) and then runs one fixed command: `kill -15 <pid>`, `kill -9 <pid>` or `launchctl kickstart -k system/<label>`. The command text is built only from a process number, its start time (re-checked inside the privileged shell, so a reused number is not hit), a signal from the closed set {15, 9} and a launchd label that matches `^[A-Za-z0-9._-]{1,200}$` and that `launchctl print system/<label>` showed running as that process. No process name, path or typed text enters it. Lucid never offers it for itself, its helper, `launchd`, `kernel_task`, `WindowServer`, `loginwindow` or anything macOS protects under `/System`, `/usr/libexec`, `/usr/sbin`, `/sbin`, `/bin` or `/usr/bin`. There is no stored authorization and no standing root power; closing the dialog does nothing.
+The helper stays read-only forever. Acting on a process that belongs to root or another user is a separate, visible path: Spell asks macOS for your administrator password for **each action** (the system's own dialog, through `osascript` with administrator privileges) and then runs one fixed command: `kill -15 <pid>`, `kill -9 <pid>` or `launchctl kickstart -k system/<label>`. The command text is built only from a process number, its start time (re-checked inside the privileged shell, so a reused number is not hit), a signal from the closed set {15, 9} and a launchd label that matches `^[A-Za-z0-9._-]{1,200}$` and that `launchctl print system/<label>` showed running as that process. No process name, path or typed text enters it. Spell never offers it for itself, its helper, `launchd`, `kernel_task`, `WindowServer`, `loginwindow` or anything macOS protects under `/System`, `/usr/libexec`, `/usr/sbin`, `/sbin`, `/bin` or `/usr/bin`. There is no stored authorization and no standing root power; closing the dialog does nothing.
 
-Auditing this is easy on purpose: the helper is a few hundred lines in `Sources/LucidHelper` and `Sources/LucidHelperKit`, with a read-only test.
+Auditing this is easy on purpose: the helper is a few hundred lines in `Sources/SpellHelper` and `Sources/SpellHelperKit`, with a read-only test.
 Uninstalling the app unregisters it first; to remove it by hand use `scripts/uninstall-helper-sudo.sh`.
 
 ## Who can talk to the helper, and what a local attacker can do
 
-The helper accepts a connection only when the system's code-signing requirement `identifier "io.github.bentzi259.lucid"` passes **and**
+The helper accepts a connection only when the system's code-signing requirement `identifier "io.github.bentzi259.spell"` passes **and**
 the client's executable (read through the connection's audit token with `proc_pidpath_audittoken`, so a reused pid cannot lend its path)
-is `/Applications/Lucid.app/Contents/MacOS/Lucid`. With ad-hoc signing there is no certificate to pin, and the user who installed the
-app owns `/Applications/Lucid.app`. So **malware that already runs as that user can replace the app and talk to the helper**. What it
+is `/Applications/Spell.app/Contents/MacOS/Spell`. With ad-hoc signing there is no certificate to pin, and the user who installed the
+app owns `/Applications/Spell.app`. So **malware that already runs as that user can replace the app and talk to the helper**. What it
 gets is read-only: the CPU time, memory footprint, energy and disk counters of every process, the same numbers `top` shows to an
 administrator. The helper has no call that writes, launches or controls anything. We accept this and document it; with a paid Developer ID the
 requirement would also pin the team (`anchor apple generic and certificate leaf[subject.OU] = "<TEAM>"`).
 
 ### Hardened runtime and the editable launchd plist (tested)
 
-The launchd plist that starts the helper is a file inside `Lucid.app`, which the user can write to. We tested what that allows on
+The launchd plist that starts the helper is a file inside `Spell.app`, which the user can write to. We tested what that allows on
 macOS 26.6.2 in a clean virtual machine (the helper installed and approved in Login Items, then only the embedded plist edited):
 
 | Edit | What macOS did |

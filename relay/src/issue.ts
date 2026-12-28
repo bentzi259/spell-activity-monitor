@@ -32,8 +32,8 @@ export function issueBody(repo: string, signature: string, rows: Row[], retentio
   for (const r of rows) for (const s of r.missingSensors) missing.set(s, (missing.get(s) ?? 0) + 1);
   const frames = rows.find((r) => r.frames.length > 0)?.frames ?? [];
   const parts = [
-    `<!-- lucid-signature: ${signature} -->`,
-    `Automatic problem report, written by the Lucid relay from fixed fields. No free text from users is included. ` +
+    `<!-- spell-signature: ${signature} -->`,
+    `Automatic problem report, written by the Spell relay from fixed fields. No free text from users is included. ` +
       `See [PRIVACY.md](https://github.com/${repo}/blob/main/docs/PRIVACY.md).`,
     ``,
     `**Kind:** \`${first.kind}\`  \n**Signature:** \`${signature}\`  \n` +
@@ -41,7 +41,7 @@ export function issueBody(repo: string, signature: string, rows: Row[], retentio
       `**Days seen:** ${days.length} (${days[0]} to ${days[days.length - 1]})  \n` +
       `_Counts cover the last ${retentionDays} days and are updated in place, not by comments._`,
     ``,
-    table("Lucid version", count(rows, (r) => `${r.appVersion} (${r.build})`)),
+    table("Spell version", count(rows, (r) => `${r.appVersion} (${r.build})`)),
     table("macOS", count(rows, (r) => r.macOS)),
     table("Model", count(rows, (r) => r.model)),
     table("Chip", count(rows, (r) => `${r.chip} (${r.cpuP}P+${r.cpuE}E, ${r.gpuCores} GPU)`)),
@@ -49,7 +49,7 @@ export function issueBody(repo: string, signature: string, rows: Row[], retentio
   if (missing.size)
     parts.push(table("Missing sensor", [...missing.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))));
   if (frames.length)
-    parts.push("**Crash frames** (image UUID, offset; Lucid's own binary only):\n\n```\n" +
+    parts.push("**Crash frames** (image UUID, offset; Spell's own binary only):\n\n```\n" +
       frames.map(([u, o]) => `${u} +0x${o.toString(16)}`).join("\n") + "\n```\n");
   return parts.join("\n");
 }
