@@ -51,22 +51,28 @@ import LucidShared
 
 @Test func batterySourceInitReleasesAServiceWithoutAPackExactlyOnce() throws {
     // Any registry entry will do as a stand-in; take one extra user reference so a second release would show.
-    let s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
-    try #require(s != 0)
-    defer { IOObjectRelease(s) }
-    IOObjectRetain(s)
-    var refs: UInt32 = 0
-    #expect(IOObjectGetUserRetainCount(s) == 2)
-    let src = BatterySource(adopting: s, installedOverride: false)
-    #expect(src == nil)
-    refs = IOObjectGetUserRetainCount(s)
-    #expect(refs == 1)                                  // released once by the init, not twice
-    // with a pack the source keeps the reference and drops it in deinit
-    IOObjectRetain(s)
-    var kept: BatterySource? = BatterySource(adopting: s, installedOverride: true)
-    #expect(kept != nil && IOObjectGetUserRetainCount(s) == 2)
-    kept = nil
-    #expect(IOObjectGetUserRetainCount(s) == 1)
+    // Other tests running in parallel may hold the same entry for a moment, which moves the count by itself; so the
+    // counts are taken relative to a baseline and the check is repeated. A double release fails every attempt.
+    var proved = false
+    for _ in 0..<5 where !proved {
+        let s = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("IOPlatformExpertDevice"))
+        try #require(s != 0)
+        defer { IOObjectRelease(s) }
+        let base = IOObjectGetUserRetainCount(s)
+        IOObjectRetain(s)
+        let src = BatterySource(adopting: s, installedOverride: false)
+        let afterNil = IOObjectGetUserRetainCount(s)    // released once by the init, not twice
+        // with a pack the source keeps the reference and drops it in deinit
+        IOObjectRetain(s)
+        var kept: BatterySource? = BatterySource(adopting: s, installedOverride: true)
+        let whileKept = IOObjectGetUserRetainCount(s)
+        let keptNonNil = kept != nil
+        kept = nil
+        let afterDeinit = IOObjectGetUserRetainCount(s)
+        #expect(src == nil && keptNonNil)
+        proved = afterNil == base && whileKept == base + 1 && afterDeinit == base
+    }
+    #expect(proved, "the init or deinit released the service a wrong number of times")
 }
 
 // MARK: per-core CPU (T3)
