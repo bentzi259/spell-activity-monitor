@@ -885,6 +885,18 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
         let reason = allowed.reason
         add("Quit \(target.name)", #selector(menuQuit(_:)), enabled: allowed.canQuit, tip: reason)
         add("Force Quit \(target.name)", #selector(menuForceQuit(_:)), enabled: allowed.canForceQuit, tip: reason)
+        if allowed.needsAdmin {
+            // Needs the administrator password: shown with a lock, tooltip says why.
+            for it in menu.items.suffix(2) {
+                it.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password")
+                it.toolTip = "macOS will ask for your password."
+            }
+            if allowed.serviceLabel != nil {
+                add("Restart Service of \(target.name)", #selector(menuRestartService(_:)))
+                menu.items.last?.image = NSImage(systemSymbolName: "lock.fill", accessibilityDescription: "Needs your password")
+                menu.items.last?.toolTip = "macOS will ask for your password."
+            }
+        }
         menu.addItem(.separator())
         add("Reveal in Finder", #selector(menuReveal(_:)), enabled: target.filePath != nil, tip: "No file is known for this row")
         add("Copy Path", #selector(menuCopyPath(_:)), enabled: target.filePath != nil, tip: "No file is known for this row")
@@ -902,6 +914,10 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
     @objc private func menuForceQuit(_ s: Any?) {
         guard let t = target(s) else { return }
         RowActions.run(t, force: true, window: outline.window) { _ in }   // the next sample shows the result
+    }
+    @objc private func menuRestartService(_ s: Any?) {
+        guard let t = target(s) else { return }
+        RowActions.restartService(t, window: outline.window) { _ in }
     }
     @objc private func menuReveal(_ s: Any?) { if let t = target(s) { RowActions.reveal(t) } }
     @objc private func menuCopyPath(_ s: Any?) { if let p = target(s)?.filePath { RowActions.copy(p) } }

@@ -12,7 +12,8 @@ public enum Telemetry {
     public enum Appearance: String, CaseIterable, Codable, Sendable { case system, dark, light }
     public enum Page: String, CaseIterable, Codable, Sendable { case overview, apps, processes, cpu, memory, energy, gpu, disk, network, battery, fans, settings }
     public enum Feature: String, CaseIterable, Codable, Sendable {
-        case speedTestRun, speedTestAuto, helperEnabled, processQuit, processForceQuit, settingsOpened, reportProblem, copyDiagnostics, diagnose
+        case speedTestRun, speedTestAuto, helperEnabled, processQuit, processForceQuit, settingsOpened, reportProblem, copyDiagnostics, diagnose,
+             adminQuit, adminForceQuit, serviceRestart
     }
     public enum PerfMetric: String, CaseIterable, Codable, Sendable { case launchTime, frameDrop, memoryPeak }
 

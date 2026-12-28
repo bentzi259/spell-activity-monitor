@@ -5,6 +5,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- **Quit, Force Quit and Restart service for processes that belong to root or another user.** macOS asks for your administrator password for each action (lock icon in the menu and inspector); Lucid runs one fixed command and refuses macOS's own processes, `launchd`, `kernel_task`, `WindowServer`, `loginwindow`, itself and its helper. A closed password dialog does nothing. The root helper stays read-only. New anonymous feature words `adminQuit`, `adminForceQuit`, `serviceRestart` (the relay must be updated first; see docs/PRIVACY.md).
+
 ## [0.9.1] - 2026-12-24 (beta)
 
 ### Added

@@ -41,6 +41,11 @@ that signs itself with it passes check 1. Check 2 narrows it to the installed pa
 users, so malware running as an admin could replace the app. The helper is read-only and returns only process numbers that
 `top` shows to any admin, so the exposure is information only: there is no write path and no control over any process.
 
+The helper never acts on a process, and that does not change. When you ask Lucid to Quit, Force Quit or Restart a system service
+for a process that belongs to root or another user, the helper is not involved: Lucid asks macOS for your administrator password
+(the system's own dialog, once per action) and runs one fixed command (`kill -15`, `kill -9` or `launchctl kickstart -k system/<label>`)
+built only from a process number, a start time and a launchd label it checked first. See [SECURITY.md](../SECURITY.md).
+
 The app registers the helper only when it runs from `/Applications/Lucid.app`; from anywhere else `register()` refuses with
 a clear message, because the helper would never answer a client at another path.
 

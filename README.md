@@ -159,7 +159,7 @@ Open **System Settings › Privacy & Security**, scroll down and click **Open An
 Quit Lucid, make sure it is in `/Applications`, and open it again from there.
 
 **Why does the helper run as root?**
-macOS does not let a normal app read other users' processes or some sensors. A root process can. The helper is optional, read-only and talks only to Lucid. See [SECURITY.md](SECURITY.md).
+macOS does not let a normal app read other users' processes or some sensors. A root process can. The helper is optional, read-only and talks only to Lucid. It never stops anything: to quit or restart a system process, Lucid asks macOS for your administrator password each time and runs one fixed command. See [SECURITY.md](SECURITY.md).
 
 **How much CPU does Lucid use itself?**
 It depends on the page and the Motion setting. Still redraws only when numbers change, and Full switches to Calm on battery, in Low Power Mode or when the Mac is hot. Measure it with `swift run LucidBench` and `swift run LucidPictureBench` ([CONTRIBUTING.md](CONTRIBUTING.md)), and file an issue if it uses more than it should.
