@@ -35,7 +35,7 @@ private struct FakeAdmin: AdminRunner {
         try Data("#!/bin/sh\n".utf8).write(to: exe)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
     }
-    private func remover(_ root: URL, log: Log, helper: Bool = false, admin: AdminRunResult = .ok) -> LegacyLucidRemover {
+    private func remover(_ root: URL, log: Log, helper: Bool = false, admin: AdminRunResult = .ok, unregisterOK: Bool = true) -> LegacyLucidRemover {
         let plist = root.appendingPathComponent("helper.plist").path
         let tool = root.appendingPathComponent("helper").path
         if helper { FileManager.default.createFile(atPath: plist, contents: Data()) }
@@ -43,7 +43,7 @@ private struct FakeAdmin: AdminRunner {
             paths: LegacyLucidPaths(appFolders: [root.appendingPathComponent("A"), root.appendingPathComponent("B")],
                                     supportFolder: root.appendingPathComponent("support"), cacheFolder: root.appendingPathComponent("cache"),
                                     helperPlist: plist, helperTool: tool),
-            system: FakeSystem(log: log), admin: FakeAdmin(log: log, result: admin))
+            system: FakeSystem(log: log, unregisterOK: unregisterOK), admin: FakeAdmin(log: log, result: admin))
     }
 
     @Test func detectsByBundleIdAndIgnoresOtherLucid() throws {
@@ -74,6 +74,16 @@ private struct FakeAdmin: AdminRunner {
         #expect(result.failures.isEmpty && result.message == "Lucid removed. It\u{2019}s in the Trash.")
     }
 
+    @Test func appIsKeptWhenUnregisterFails() async throws {
+        let root = try temp(); defer { try? FileManager.default.removeItem(at: root) }
+        try fakeApp(in: root.appendingPathComponent("A"), id: LegacyLucidPaths.bundleID)
+        let log = Log()
+        let r = remover(root, log: log, unregisterOK: false)
+        let result = await r.remove(r.detect())
+        #expect(!(await log.items).contains("trash:Lucid.app"))
+        #expect(!result.failures.isEmpty)
+    }
+
     @Test func declineDoesNothingAndSuppressionSticks() throws {
         let root = try temp(); defer { try? FileManager.default.removeItem(at: root) }
         try fakeApp(in: root.appendingPathComponent("A"), id: LegacyLucidPaths.bundleID)
@@ -97,7 +107,7 @@ private struct FakeAdmin: AdminRunner {
         let r2 = remover(root, log: log, helper: true)
         let result = await r2.remove(r2.detect())
         let admin = await log.items.filter { $0.hasPrefix("admin:") }
-        #expect(admin == ["admin:launchctl bootout system/io.github.bentzi259.lucid.helper; rm -f /Library/LaunchDaemons/io.github.bentzi259.lucid.helper.plist /Library/PrivilegedHelperTools/io.github.bentzi259.lucid.helper"])
+        #expect(admin == ["admin:/bin/launchctl bootout system/io.github.bentzi259.lucid.helper; rm -f /Library/LaunchDaemons/io.github.bentzi259.lucid.helper.plist /Library/PrivilegedHelperTools/io.github.bentzi259.lucid.helper"])
         #expect(result.failures.isEmpty)
     }
 

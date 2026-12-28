@@ -60,7 +60,7 @@ struct LegacyLucidResult: Sendable, Equatable {
 struct LegacyLucidRemover: @unchecked Sendable {
     static let suppressKey = "legacyLucidOfferSuppressed"
     /// The one command the password dialog runs. Fixed text: no input reaches it.
-    static let adminCommand = "launchctl bootout system/\(LegacyLucidPaths.helperLabel); "
+    static let adminCommand = "/bin/launchctl bootout system/\(LegacyLucidPaths.helperLabel); "
         + "rm -f /Library/LaunchDaemons/\(LegacyLucidPaths.helperLabel).plist /Library/PrivilegedHelperTools/\(LegacyLucidPaths.helperLabel)"
 
     var paths: LegacyLucidPaths = .standard()
@@ -95,7 +95,9 @@ struct LegacyLucidRemover: @unchecked Sendable {
             // Must run before the app is deleted: it unregisters the SMAppService helper.
             let exe = app.appendingPathComponent("Contents/MacOS/Lucid")
             if fileManager.isExecutableFile(atPath: exe.path), !(await system.runUnregister(executable: exe, timeout: 10)) {
-                r.failures.append("the old helper could not be unregistered")
+                // Keep the app: deleting it now would leave a Login Items entry nothing can remove.
+                r.failures.append("Lucid did not answer, so it was kept: try again later, or switch its helper off in Login Items")
+                continue
             }
             if await system.trash(app) { r.removedSomething = true } else { r.failures.append("could not move \(app.lastPathComponent) to the Trash") }
         }
