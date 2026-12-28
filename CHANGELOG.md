@@ -5,8 +5,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-29 (beta)
+
 ### Added
-- **Remove the old Lucid.** If Lucid (Spell's former name) is still installed, Spell offers once to remove it: it quits Lucid, unregisters its helper, moves the app, its settings and its cache to the Trash, and, only if the old sudo-installed helper files exist, asks for your password to remove them. "Don't ask again" is remembered.
+- **Remove the old Lucid.** If Lucid (Spell's former name) is still installed, Spell offers once to remove it: it quits Lucid, unregisters its helper, moves the app, its settings and its cache to the Trash, and, only if the old sudo-installed helper files exist, asks for your password to remove them. "Don't ask again" is remembered. If Lucid does not answer, it is kept, so no dead Login Items entry is left.
 
 ## [0.10.0] - 2026-12-28 (beta)
 
