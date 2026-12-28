@@ -39,13 +39,23 @@ import Darwin
 
 @Test func aConnectionAcceptedJustBeforeTheTimerIsCountedFirst() async throws {
     final class Counter: @unchecked Sendable { let l = NSLock(); var n = 0; func bump() { l.lock(); n += 1; l.unlock() }; var value: Int { l.lock(); defer { l.unlock() }; return n } }
-    let fired = Counter()
-    let idle = IdleExit(delay: 1.0) { fired.bump() }
-    idle.start()
-    try await Task.sleep(for: .milliseconds(100))
-    idle.opened()                       // returns only after the count is in: the queued timer must not fire now
-    try await Task.sleep(for: .milliseconds(1400))
-    #expect(fired.value == 0)
+    // The claim only holds if the connection arrives before the delay is over. On a very slow machine the test's own
+    // sleep can overrun that, which says nothing about IdleExit, so the attempt is repeated (clock-checked, not skipped).
+    var proved = false
+    for _ in 0..<5 where !proved {
+        let fired = Counter()
+        let idle = IdleExit(delay: 1.0) { fired.bump() }
+        let t0 = DispatchTime.now().uptimeNanoseconds
+        idle.start()
+        try await Task.sleep(for: .milliseconds(100))
+        idle.opened()                   // returns only after the count is in: the queued timer must not fire now
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e9
+        guard elapsed < 0.9 else { continue }  // the timer was legitimately due before the client came: not this test's case
+        try await Task.sleep(for: .milliseconds(1400))
+        #expect(fired.value == 0)
+        proved = true
+    }
+    #expect(proved, "the machine was too slow in every attempt to reach the client before the delay")
 }
 
 // MARK: helper start-up guard

@@ -60,6 +60,17 @@ private func exists(_ p: String) -> Bool { FileManager.default.fileExists(atPath
     #expect(problems.isEmpty, "\(problems.joined(separator: "\n"))")
 }
 
+/// True when the program an entry describes is on this Mac: the literal path prefix of its match (an exact path, or
+/// the part of path_regex before the first pattern character) exists.
+private func ownerIsInstalled(_ e: KBEntry) -> Bool {
+    var candidates = e.match.path
+    if let r = e.match.pathRegex {
+        let lit = r.replacingOccurrences(of: "\\.", with: ".")
+        candidates.append(String(lit.prefix(while: { !"$^()[]*+?|{}\\".contains($0) })))
+    }
+    return candidates.contains { $0.hasPrefix("/") && exists($0) }
+}
+
 @Test func kbLocalSourcesExistOnThisMac() {
     // man/plist/info sources that point into the system must exist: this is what stops invented citations,
     // and on a new macOS release it lists what moved (to review by hand).
@@ -70,7 +81,11 @@ private func exists(_ p: String) -> Bool { FileManager.default.fileExists(atPath
         for s in e.sources {
             if s.hasPrefix("plist:") || s.hasPrefix("info:") {
                 let p = String(s.drop(while: { $0 != ":" }).dropFirst())
-                if p.hasPrefix("/System") || p.hasPrefix("/usr") || p.hasPrefix("/Library/Launch") { checked += 1; if !exists(p) { missing.append("\(e.id): \(s)") } }
+                // /System and /usr ship with macOS. A /Library/Launch* file belongs to third-party software, so it can only be
+                // required when that software is on this Mac (its own program path, or the file itself, is there).
+                let shipsWithMacOS = p.hasPrefix("/System") || p.hasPrefix("/usr")
+                let thirdParty = p.hasPrefix("/Library/Launch") && (exists(p) || ownerIsInstalled(e))
+                if shipsWithMacOS || thirdParty { checked += 1; if !exists(p) { missing.append("\(e.id): \(s)") } }
             } else if s.hasPrefix("man:"), let open = s.firstIndex(of: "("), let close = s.firstIndex(of: ")") {
                 let name = String(s[s.index(s.startIndex, offsetBy: 4)..<open]); let sec = String(s[s.index(after: open)..<close])
                 checked += 1

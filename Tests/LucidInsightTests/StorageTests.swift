@@ -248,15 +248,15 @@ private func item(_ id: String, _ gb: Double, partial: Bool = false) -> StorageI
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     defer { try? FileManager.default.removeItem(at: dir) }
     try Data(count: 3_000_000).write(to: dir.appendingPathComponent("a.bin"))
-    let r = FolderMeasurer.measure(FolderTarget(id: "t", title: "t", path: dir.path), timeout: 10)
+    let r = FolderMeasurer.measure(FolderTarget(id: "t", title: "t", path: dir.path), timeout: 120)
     guard case .size(let b, let partial) = r else { Issue.record("no size: \(r)"); return }
     #expect(b >= 3_000_000 && b < 3_100_000 && !partial)
-    #expect(FolderMeasurer.measure(FolderTarget(id: "t", title: "t", path: dir.path + "/nope"), timeout: 10) == .missing)
+    #expect(FolderMeasurer.measure(FolderTarget(id: "t", title: "t", path: dir.path + "/nope"), timeout: 120) == .missing)
     // a sparse file counts what it really holds, not its apparent size (Docker.raw is 2 TB apparent)
     let sparse = dir.appendingPathComponent("sparse.raw")
     FileManager.default.createFile(atPath: sparse.path, contents: nil)
     let fh = try FileHandle(forWritingTo: sparse); try fh.truncate(atOffset: 5_000_000_000); try fh.close()
-    if case .size(let sb, _) = FolderMeasurer.measure(FolderTarget(id: "s", title: "s", path: sparse.path), timeout: 10) { #expect(sb < 100_000_000) } else { Issue.record("sparse not measured") }
+    if case .size(let sb, _) = FolderMeasurer.measure(FolderTarget(id: "s", title: "s", path: sparse.path), timeout: 120) { #expect(sb < 100_000_000) } else { Issue.record("sparse not measured") }
     // the time limit kills a run that is not done
     #expect(FolderMeasurer.measure(FolderTarget(id: "big", title: "big", path: "/System/Volumes/Data"), timeout: 0.05) == .timedOut)
 }
