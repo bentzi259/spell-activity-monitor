@@ -64,6 +64,10 @@ public final class InspectorViewController: NSViewController {
     private let revealButton = NSButton(title: "Show in Finder", target: nil, action: nil)
     private let copyButton = NSButton(title: "Copy Path", target: nil, action: nil)
     private let feedback = makeLabel("", font: PT.captionFont, color: .secondaryLabelColor, lines: 0)
+    // "Don't start at login": shown only for a process started by one of the user's own launch agents.
+    private let loginLine = makeLabel("", font: PT.captionFont, color: .secondaryLabelColor, lines: 0)
+    private let loginButton = NSButton(title: "Don\u{2019}t Start at Login", target: nil, action: nil)
+    private var loginAgent: LoginAgent?
 
     // state
     private var currentID: String?
@@ -161,7 +165,12 @@ public final class InspectorViewController: NSViewController {
         mainRow.distribution = .fillEqually
         let secRow = hStack([revealButton, copyButton], spacing: 8)
         secRow.distribution = .fillEqually
-        actionsBox.set([verdictTitle, verdict, mainRow, secRow, feedback])
+        loginButton.target = self; loginButton.action = #selector(loginOffTapped)
+        loginButton.bezelStyle = .rounded
+        loginButton.controlSize = .large
+        loginButton.translatesAutoresizingMaskIntoConstraints = false
+        loginLine.isHidden = true; loginButton.isHidden = true
+        actionsBox.set([verdictTitle, verdict, mainRow, secRow, loginLine, loginButton, feedback])
         actionsBox.setCustomSpacing(12, after: verdict)
         actionsBox.setCustomSpacing(6, after: mainRow)
         feedback.isHidden = true
@@ -700,6 +709,7 @@ public final class InspectorViewController: NSViewController {
 
     private func renderFacts(_ f: ProcessFacts, process p: ProcessRecord, snap: Snapshot, isGroup: Bool) {
         clearFacts()
+        findLoginAgent(f, process: p, isGroup: isGroup)
         // The curated explanation (KB). For an app: the entry of its main executable, never the one of the
         // process the facts came from (the biggest one, often a helper such as a browser renderer).
         let kb = isGroup ? targetGroup.flatMap { KB.entry(for: $0) } : f.kbEntry
@@ -804,7 +814,7 @@ public final class InspectorViewController: NSViewController {
         }
     }
 
-    private func confirm(title: String, info: String, button: String, destructive: Bool, run: @escaping @MainActor () -> ActionResult) {
+    private func confirm(title: String, info: String, button: String, destructive: Bool, doneText: String? = nil, run: @escaping @MainActor () -> ActionResult) {
         let alert = NSAlert()
         alert.alertStyle = destructive ? .critical : .warning
         alert.messageText = title
@@ -816,6 +826,7 @@ public final class InspectorViewController: NSViewController {
             guard resp == .alertFirstButtonReturn, let self else { return }
             let r = run()
             self.showResult(r)
+            if case .done = r, let doneText { self.feedback.stringValue = doneText }
             self.delegate?.panelsDidRunAction(r)
         }
         if let w = view.window { alert.beginSheetModal(for: w) { resp in MainActor.assumeIsolated { handle(resp) } } }
@@ -854,6 +865,35 @@ public final class InspectorViewController: NSViewController {
         confirm(title: "Force Quit \u{201C}\(p.name)\u{201D}?",
                 info: (allowed.consequence ?? "Unsaved work in it is lost.") + " It stops at once and cannot clean up.",
                 button: "Force Quit", destructive: true) { ProcessActions.forceQuit(p) }
+    }
+
+    // MARK: don't start at login
+
+    /// Looks up (off the main thread) whether a user launch agent started this process; shows the line and button if so.
+    private func findLoginAgent(_ f: ProcessFacts, process p: ProcessRecord, isGroup: Bool) {
+        loginAgent = nil
+        loginLine.isHidden = true; loginButton.isHidden = true
+        guard !isGroup, let job = f.launchdJob else { return }
+        let gen = generation
+        Task { [weak self] in
+            let found = await Task.detached(priority: .utility) { LoginAgentControl.agent(for: p, job: job) }.value
+            guard let self, self.generation == gen, let found else { return }
+            self.loginAgent = found
+            var text = LoginAgentControl.startedLine(found)
+            if let what = LoginAgentControl.whatItDoes(p) { text += ". " + what }
+            self.loginLine.stringValue = text
+            self.loginLine.isHidden = false; self.loginButton.isHidden = false
+        }
+    }
+
+    @objc private func loginOffTapped() {
+        guard let a = loginAgent else { return }
+        let t = LoginAgentControl.confirmText(a)
+        confirm(title: t.title, info: t.info, button: "Don\u{2019}t Start at Login", destructive: false,
+                doneText: "Turned off. Undo it in Settings \u{203A} General.") {
+            if let why = LoginAgentControl.turnOff(a) { return .failed(why) }
+            return .done
+        }
     }
 
     @objc private func revealTapped() { if let p = targetPath { reveal(p) } }

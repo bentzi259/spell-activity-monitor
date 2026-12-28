@@ -3,6 +3,7 @@ import LucidCore
 import LucidDesign
 import LucidHelperKit
 import LucidReports
+import LucidInsight
 
 /// The tabs of the Settings window, in order. The raw value is also what LUCID_OPEN_SETTINGS=<tab> takes.
 enum SettingsTab: String, CaseIterable {
@@ -115,6 +116,7 @@ final class GeneralTab: SettingsTabController {
     let login = NSButton(checkboxWithTitle: "Open Lucid at login", target: nil, action: nil)
     let loginNote = SettingsForm.note("")
     let loginLink = NSButton(title: "Open Login Items", target: nil, action: nil)
+    let turnedOff = TurnedOffSection()
     private let service: LoginItemService
     private var loginFailed = false
     private var observers: [NSObjectProtocol] = []
@@ -148,12 +150,17 @@ final class GeneralTab: SettingsTabController {
         observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.refreshLogin() }
         })
+        observers.append(center.addObserver(forName: .loginAgentsDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.turnedOff.refresh() }
+        })
         return [
             .row(.init("Appearance", appearance)),
             .row(.init("Overview picture", picture)),
             .row(.init("Motion", motion.picker, note: motion.note)),
             .separator,
             .row(.init("Startup", login, note: loginNotes)),
+            .separator,
+            .row(.init("Turned off by Lucid", turnedOff.view, note: SettingsForm.note("Background agents you stopped from starting at login."))),
         ]
     }
 
@@ -162,6 +169,7 @@ final class GeneralTab: SettingsTabController {
         picture.selectItem(at: OverviewPicture.allCases.firstIndex(of: OverviewPicture.current) ?? 0)
         motion.refresh()
         refreshLogin()
+        turnedOff.refresh()
     }
 
     func refreshLogin() {

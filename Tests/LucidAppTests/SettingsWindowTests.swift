@@ -2,6 +2,7 @@ import Testing
 import AppKit
 import ServiceManagement
 import LucidCore
+import LucidInsight
 import LucidDesign
 import LucidHelperKit
 import LucidReports
@@ -186,5 +187,37 @@ private final class FakeLogin: LoginItemService {
             #expect(vc.preferredContentSize.width == SettingsForm.width)
             #expect(vc.preferredContentSize.height > 100 && vc.preferredContentSize.height < 700)
         }
+    }
+}
+
+private final class RecordingLaunchctl: LaunchctlRunning, @unchecked Sendable {
+    private let lock = NSLock()
+    private var _calls: [[String]] = []
+    var calls: [[String]] { lock.lock(); defer { lock.unlock() }; return _calls }
+    func run(_ arguments: [String]) -> LaunchctlResult { lock.lock(); _calls.append(arguments); lock.unlock(); return LaunchctlResult(status: 0, output: "") }
+}
+
+@MainActor
+@Suite struct TurnedOffSectionTests {
+    @Test func listsEntriesAndTurnBackOnForgetsThem() async {
+        let name = "lucid.turnedoff.test.\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        let store = TurnedOffStore(defaults: d)
+        let r = RecordingLaunchctl()
+        let section = TurnedOffSection(store: store, runner: r)
+        #expect(section.rowCount == 0)
+        store.add(TurnedOffAgent(label: "com.example.a", plistPath: NSHomeDirectory() + "/Library/LaunchAgents/com.example.a.plist", app: "Example", date: Date()))
+        store.markTurnedBackOn(label: "com.example.a")
+        section.refresh()
+        #expect(section.rowCount == 1)
+        let texts = section.view.arrangedSubviews.flatMap { v in (v as? NSStackView)?.arrangedSubviews ?? [] }
+            .flatMap { v in ((v as? NSStackView)?.arrangedSubviews ?? []).compactMap { ($0 as? NSTextField)?.stringValue } }
+        #expect(texts.contains { $0.contains("Turned back on by Example") })
+        let button = section.view.arrangedSubviews.compactMap { ($0 as? NSStackView)?.arrangedSubviews.last as? NSButton }.first
+        #expect(button?.title == "Turn back on")
+        button?.performClick(nil)
+        for _ in 0..<50 where !store.all().isEmpty { try? await Task.sleep(for: .milliseconds(20)) }
+        #expect(store.all().isEmpty)
+        #expect(r.calls.first?[0] == "enable" && r.calls.last?[0] == "bootstrap")
     }
 }

@@ -14,7 +14,7 @@ export const PAGES = [
 ] as const;
 export const FEATURES = [
   "speedTestRun", "speedTestAuto", "helperEnabled", "processQuit", "processForceQuit", "settingsOpened",
-  "reportProblem", "copyDiagnostics", "diagnose",
+  "reportProblem", "copyDiagnostics", "diagnose", "loginAgentOff", "loginAgentOn",
 ] as const;
 export const PERF_METRICS = ["launchTime", "frameDrop", "memoryPeak"] as const;
 export const SUBSYSTEMS = ["app", "core", "helper", "cosmos", "instruments", "vitals", "reports", "telemetry"] as const;

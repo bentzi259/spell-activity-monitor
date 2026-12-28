@@ -5,6 +5,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- **Don't start at login** for your own background agents (the launch agents in `~/Library/LaunchAgents` and `/Library/LaunchAgents`). The inspector says "Started at login by <app> (<label>)" and what it does; one button stops it now and keeps it from starting at login, with no password. Never offered for Apple's own jobs or Lucid itself. Settings › General › **Turned off by Lucid** lists them with **Turn back on** and a link to Login Items; Lucid checks on launch and hourly and says in that list when an agent turned itself back on. Two new usage-statistics feature names (`loginAgentOff`, `loginAgentOn`; no labels are sent).
+
 ## [0.9.1] - 2026-12-24 (beta)
 
 ### Added
