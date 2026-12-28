@@ -127,6 +127,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         // Anonymous problem reports: crash-file scan, own events, and the one-click first-launch question (a sheet on the window).
         ReportsController.shared.start(window: shell.window, forceSheet: env["SPELL_SHOW_CONSENT"] == "1")
+        // One-time offer to remove the old Lucid (after the consent sheet; never in diagnostics or test-hook runs).
+        if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { LegacyLucidOffer.showAfterConsent(on: shell.window) }
         if let o = env["SPELL_OPEN_SETTINGS"], !o.isEmpty { openSettings(tab: SettingsTab(rawValue: o)) }   // test hook (diagnostics only)
 
         if let q = env["SPELL_FILTER"] { shell.setSearch(q) }
