@@ -40,7 +40,13 @@ Requires a Mac with Apple silicon on macOS 26 (Tahoe) or later.
 1. [**Download `Spell-<version>.dmg`**](https://github.com/bentzi259/spell-activity-monitor/releases/latest) and open it.
 2. Drag **Spell** to **Applications**, then open it.
 
-Prefer the Terminal? Download the `.zip` from the same release and, from a clone of this repo, run:
+With [Homebrew](https://brew.sh):
+
+```sh
+brew install --cask bentzi259/tap/spell
+```
+
+Prefer the Terminal without Homebrew? Download the `.zip` from the same release and, from a clone of this repo, run:
 
 ```sh
 scripts/install.sh Spell-<version>.zip --sha256 <hash from the release> --trust

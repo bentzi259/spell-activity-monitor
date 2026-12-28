@@ -5,7 +5,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28 (beta)
+
 ### Added
+- Install with Homebrew: `brew install --cask bentzi259/tap/spell`.
 - **Sample** (Process menu, row menu, inspector More, ⌥⌘S): looks at what an app or process of yours is doing for 3 seconds and saves the report in `~/Library/Logs/Spell/Samples`, with Reveal in Finder. Progress shows in the window title and the window stays usable. "Sample, then Force Quit" saves the report first.
 - **Quit & Reopen** (⌥⌘R, apps only): asks the app to quit, waits up to 10 seconds, then opens it again. If it does not quit, Spell says so and does not force it.
 - **Send Signal** under Process › Advanced and the row menu: HUP, INT, USR1, USR2 and TERM, each with a one-line explanation; only for your own processes, with the same refusals as Quit. HUP, INT and TERM ask first.
