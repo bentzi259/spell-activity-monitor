@@ -72,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         shell.onFocusChange = { pids in Task { await sampler.setFocus(pids) } }
         demand(shell.currentKind)
         buildMenu()
+        LoginAgentWatcher.shared.start()
         if let v = env["LUCID_VIEW"], let kind = ViewKind(rawValue: v) { shell.show(kind) }
         // Test hook: LUCID_SIZE=WxH sets the window size (page-height shots).
         if env["LUCID_SIZE"] == "min" {
