@@ -24,17 +24,22 @@ import Darwin
 @Test func idleExitFiresOnlyWhenNoClientIsConnected() async throws {
     final class Counter: @unchecked Sendable { let l = NSLock(); var n = 0; func bump() { l.lock(); n += 1; l.unlock() }; var value: Int { l.lock(); defer { l.unlock() }; return n } }
     let fired = Counter()
-    let idle = IdleExit(delay: 0.15) { fired.bump() }
+    let delay = 1.0
+    let idle = IdleExit(delay: delay) { fired.bump() }
     idle.opened()
     idle.start()
-    try await Task.sleep(for: .milliseconds(400))
+    try await Task.sleep(for: .milliseconds(1500))
     #expect(fired.value == 0, "a connected client keeps the helper alive")
     idle.closed()
     idle.drain()
-    try await Task.sleep(for: .milliseconds(80))
-    #expect(fired.value == 0, "not before the delay")
-    try await Task.sleep(for: .milliseconds(250))
+    let t0 = DispatchTime.now().uptimeNanoseconds
+    let since = { Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e9 }
+    try await Task.sleep(for: .milliseconds(100))
+    // "Not before the delay" can only be judged if the check itself ran before the delay (slow CI machines stall).
+    if since() < delay * 0.9 { #expect(fired.value == 0, "not before the delay") }
+    while fired.value == 0 && since() < delay + 20 { try await Task.sleep(for: .milliseconds(50)) }
     #expect(fired.value == 1, "the delay after the last client left")
+    #expect(since() >= delay * 0.95, "it fired no earlier than the delay")
 }
 
 @Test func aConnectionAcceptedJustBeforeTheTimerIsCountedFirst() async throws {
