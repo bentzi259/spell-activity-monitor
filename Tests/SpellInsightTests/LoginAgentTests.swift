@@ -126,6 +126,40 @@ private func agent(_ label: String = "com.example.helper", path: String? = nil) 
         #expect(r.calls.allSatisfy { ["print-disabled", "list"].contains($0[0]) })              // reads only
     }
 
+    @Test func unreadableDisabledListMarksNothing() {
+        for (status, out) in [(Int32(1), ""), (Int32(0), ""), (Int32(0), "disabled services = {\n}\n")] {
+            let r = FakeLaunchctl(), s = store()
+            s.add(TurnedOffAgent(label: "com.example.a", plistPath: "/Library/LaunchAgents/com.example.a.plist", app: "X", date: Date()))
+            r.handler = { args in args[0] == "print-disabled" ? LaunchctlResult(status: status, output: out)
+                                                              : LaunchctlResult(status: 0, output: "PID\tStatus\tLabel\n") }
+            #expect(LoginAgentControl.checkTurnedBackOn(store: s, runner: r, uid: 501).isEmpty)
+            #expect(s.all().allSatisfy { !$0.turnedBackOn })
+        }
+    }
+
+    @Test func stillLoadedAfterAFailedStopIsNotTurnedBackOnAndTheMarkClears() {
+        let r = FakeLaunchctl(), s = store()
+        s.add(TurnedOffAgent(label: "com.example.pending", plistPath: "/Library/LaunchAgents/com.example.pending.plist", app: "X", date: Date(), stopPending: true))
+        s.add(TurnedOffAgent(label: "com.example.flip", plistPath: "/Library/LaunchAgents/com.example.flip.plist", app: "X", date: Date()))
+        func answer(_ flipState: String) -> @Sendable ([String]) -> LaunchctlResult {
+            { args in
+                switch args[0] {
+                case "print-disabled":
+                    return LaunchctlResult(status: 0, output: "disabled services = {\n\t\"com.example.pending\" => disabled\n\t\"com.example.flip\" => \(flipState)\n}\n")
+                case "list":
+                    return LaunchctlResult(status: 0, output: "PID\tStatus\tLabel\n4242\t0\tcom.example.pending\n")
+                default: return LaunchctlResult(status: 0, output: "")
+                }
+            }
+        }
+        r.handler = answer("enabled")
+        #expect(LoginAgentControl.checkTurnedBackOn(store: s, runner: r, uid: 501) == ["com.example.flip"])
+        #expect(s.all().first { $0.label == "com.example.pending" }?.turnedBackOn == false)
+        r.handler = answer("disabled")
+        _ = LoginAgentControl.checkTurnedBackOn(store: s, runner: r, uid: 501)
+        #expect(s.all().allSatisfy { !$0.turnedBackOn })
+    }
+
     @Test func emptyListCostsNoLaunchctlCall() {
         let r = FakeLaunchctl()
         #expect(LoginAgentControl.checkTurnedBackOn(store: store(), runner: r).isEmpty)
@@ -168,7 +202,7 @@ private func agent(_ label: String = "com.example.helper", path: String? = nil) 
         let sys = SystemLaunchctl()
         let s = store()
         func state() -> (loaded: Bool, disabled: Bool) {
-            (LoginAgentControl.loadedLabels(runner: sys)[label] != nil, LoginAgentControl.disabledLabels(runner: sys, uid: uid).contains(label))
+            (LoginAgentControl.loadedLabels(runner: sys)[label] != nil, LoginAgentControl.disabledLabels(runner: sys, uid: uid)?.contains(label) == true)
         }
         defer {   // leave no trace
             _ = sys.run(["bootout", "gui/\(uid)/\(label)"])

@@ -11,6 +11,15 @@ if [[ "${1:-}" == "--legacy" ]]; then
   # The old Lucid helper (bundle id io.github.bentzi259.lucid, before the rename to Spell). Needs root. Fixed paths, no globs.
   if [[ $EUID -ne 0 ]]; then echo "run with sudo: sudo $0 --legacy" >&2; exit 1; fi
   OLD=io.github.bentzi259.lucid.helper
+  # The helper Lucid registered itself (Settings › Helper) can only be unregistered by Lucid.app, as you, before it is deleted.
+  LAPP=/Applications/Lucid.app/Contents/MacOS/Lucid
+  if [[ -x $LAPP && -n "${SUDO_USER:-}" ]]; then
+    osascript -e 'tell application id "io.github.bentzi259.lucid" to quit' 2>/dev/null || true
+    echo "unregistering the helper Lucid.app registered"
+    sudo -u "$SUDO_USER" "$LAPP" --unregister-helper || echo "warning: could not; remove it in System Settings > General > Login Items & Extensions"
+  elif [[ ! -x $LAPP ]]; then
+    echo "note: if Login Items & Extensions still lists Lucid's helper, switch it off there."
+  fi
   echo "stopping $OLD"
   launchctl bootout system/$OLD 2>/dev/null || echo "(was not loaded)"
   echo "removing /Library/LaunchDaemons/$OLD.plist"

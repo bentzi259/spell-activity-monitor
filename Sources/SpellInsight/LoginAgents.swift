@@ -48,8 +48,11 @@ public struct TurnedOffAgent: Codable, Sendable, Equatable {
     public var date: Date
     /// Set when a later check found the agent enabled or loaded again.
     public var turnedBackOn: Bool
-    public init(label: String, plistPath: String, app: String, date: Date, turnedBackOn: Bool = false) {
+    /// Disabled, but it could not be stopped right away: still loaded until the next restart, so being loaded means nothing.
+    public var stopPending: Bool?
+    public init(label: String, plistPath: String, app: String, date: Date, turnedBackOn: Bool = false, stopPending: Bool? = nil) {
         self.label = label; self.plistPath = plistPath; self.app = app; self.date = date; self.turnedBackOn = turnedBackOn
+        self.stopPending = stopPending
     }
 }
 
@@ -108,7 +111,7 @@ public enum LoginAgentControl {
         let notLoaded = [3, 113].contains(b.status) || b.output.contains("No such process") || b.output.contains("Could not find")
         if b.status != 0 && !notLoaded {
             onFailure?("bootout")
-            store.add(TurnedOffAgent(label: agent.label, plistPath: agent.plistPath, app: agent.app, date: now))
+            store.add(TurnedOffAgent(label: agent.label, plistPath: agent.plistPath, app: agent.app, date: now, stopPending: true))
             return "It will not start at login now, but it could not be stopped right away (code \(b.status)). It stops at the next restart."
         }
         store.add(TurnedOffAgent(label: agent.label, plistPath: agent.plistPath, app: agent.app, date: now))
@@ -149,30 +152,39 @@ public enum LoginAgentControl {
     }
 
     /// The labels the user's domain has switched off (`launchctl print-disabled`).
-    public static func disabledLabels(runner: LaunchctlRunning, uid: UInt32 = getuid()) -> Set<String> {
+    /// nil when launchctl failed or printed no entries: then nothing is known, and nothing may be concluded.
+    public static func disabledLabels(runner: LaunchctlRunning, uid: UInt32 = getuid()) -> Set<String>? {
         var out = Set<String>()
-        for line in runner.run(["print-disabled", domain(uid: uid)]).output.split(separator: "\n") {
+        let r = runner.run(["print-disabled", domain(uid: uid)])
+        guard r.status == 0 else { return nil }
+        var entries = 0
+        for line in r.output.split(separator: "\n") {
             guard let eq = line.range(of: "=>") else { continue }
+            entries += 1
             let state = line[eq.upperBound...].trimmingCharacters(in: .whitespaces)
             guard state == "disabled" || state == "true" else { continue }
             let name = line[..<eq.lowerBound].trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
             out.insert(name)
         }
-        return out
+        return entries == 0 ? nil : out
     }
 
-    /// Marks every listed agent that is enabled or loaded again. Returns the labels newly marked. Cheap: two launchctl reads.
+    /// Marks every listed agent that is enabled again, or loaded again after a clean stop; clears the mark when it is off
+    /// again. Returns the labels newly marked. Skips when the disabled list cannot be read. Cheap: two launchctl reads.
     @discardableResult
     public static func checkTurnedBackOn(store: TurnedOffStore = .shared, runner: LaunchctlRunning = SystemLaunchctl(), uid: UInt32 = getuid()) -> [String] {
         let list = store.all()
         guard !list.isEmpty else { return [] }
-        let disabled = disabledLabels(runner: runner, uid: uid)
+        guard let disabled = disabledLabels(runner: runner, uid: uid) else { return [] }
         let loaded = loadedLabels(runner: runner)
         var changed: [String] = []
-        for e in list where !e.turnedBackOn {
-            if !disabled.contains(e.label) || loaded[e.label] != nil {
+        for e in list {
+            let on = !disabled.contains(e.label) || (loaded[e.label] != nil && e.stopPending != true)
+            if on && !e.turnedBackOn {
                 store.markTurnedBackOn(label: e.label)
                 changed.append(e.label)
+            } else if !on && e.turnedBackOn {
+                store.markTurnedBackOn(label: e.label, false)
             }
         }
         return changed
@@ -257,10 +269,10 @@ public final class TurnedOffStore: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         save(load().filter { $0.label != label })
     }
-    public func markTurnedBackOn(label: String) {
+    public func markTurnedBackOn(label: String, _ value: Bool = true) {
         lock.lock(); defer { lock.unlock() }
         var l = load()
-        for i in l.indices where l[i].label == label { l[i].turnedBackOn = true }
+        for i in l.indices where l[i].label == label { l[i].turnedBackOn = value }
         save(l)
     }
 }
