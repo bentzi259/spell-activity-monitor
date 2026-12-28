@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lucid icon v2 concept generator. Usage: gen.py <outdir> [concept ...]
+"""Spell icon v2 concept generator. Usage: gen.py <outdir> [concept ...]
 Writes <outdir>/svg/<name>-<level>.svg and <outdir>/png/<name>-<level>.png (1024, transparent). Levels: full, small."""
 import math, os, subprocess, sys
 from sq import SQ
@@ -89,7 +89,7 @@ def iris(small):
     body += f'<circle cx="{cx}" cy="{cy+14}" r="{pr+12}" fill="#000" opacity="0.5" filter="url(#b12)"/>'
     body += f'<circle cx="{cx}" cy="{cy}" r="{pr}" fill="url(#pupil)"/>'
     body += f'<circle cx="{cx}" cy="{cy}" r="{pr}" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="{3 if not small else 6}"/>'
-    # catchlight = the "lucid" spark, amber-white
+    # catchlight = the "spell" spark, amber-white
     body += f'<ellipse cx="{cx-pr*.38}" cy="{cy-pr*.42}" rx="{pr*.30}" ry="{pr*.2}" fill="#fff" opacity="0.92" transform="rotate(-35 {cx-pr*.38} {cy-pr*.42})"/>'
     body += f'<circle cx="{cx+pr*.34}" cy="{cy+pr*.38}" r="{pr*.09}" fill="{AMBER}"/>'
     if not small:

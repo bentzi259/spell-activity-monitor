@@ -3,5 +3,5 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 SCRATCH=${SCRATCH:-.build-t}
-swift build -c release --scratch-path "$SCRATCH" --product LucidBench >/dev/null
-"$SCRATCH/release/LucidBench" bench "$@"
+swift build -c release --scratch-path "$SCRATCH" --product SpellBench >/dev/null
+"$SCRATCH/release/SpellBench" bench "$@"

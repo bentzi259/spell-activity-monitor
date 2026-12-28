@@ -1425,43 +1425,43 @@
    ]
   },
   {
-   "id": "lucid-app",
+   "id": "spell-app",
    "match": {
-    "path_regex": "/Lucid\\.app/Contents/MacOS/Lucid$"
+    "path_regex": "/Spell\\.app/Contents/MacOS/Spell$"
    },
    "kind": "process",
-   "display_name": "Lucid",
+   "display_name": "Spell",
    "category": "apps",
    "one_liner": "This app: the process monitor you are looking at.",
    "what_it_does": "Samples every process from system counters about every two seconds.",
    "related": [
-    "lucid-helper"
+    "spell-helper"
    ],
    "confidence": "high",
    "sources": [
-    "path:Lucid.app"
+    "path:Spell.app"
    ],
    "evidence_basis": [
     "first_party"
    ]
   },
   {
-   "id": "lucid-helper",
+   "id": "spell-helper",
    "match": {
-    "path_regex": "/Lucid\\.app/Contents/MacOS/LucidHelper$|^Contents/MacOS/LucidHelper$",
-    "comm": "LucidHelper"
+    "path_regex": "/Spell\\.app/Contents/MacOS/SpellHelper$|^Contents/MacOS/SpellHelper$",
+    "comm": "SpellHelper"
    },
    "kind": "process",
-   "display_name": "LucidHelper",
+   "display_name": "SpellHelper",
    "category": "apps",
-   "one_liner": "The root helper of Lucid: reads data about other users' processes.",
+   "one_liner": "The root helper of Spell: reads data about other users' processes.",
    "what_it_does": "A small read-only daemon, registered through Login Items, that answers only the app.",
    "related": [
-    "lucid-app"
+    "spell-app"
    ],
    "confidence": "high",
    "sources": [
-    "path:Lucid.app"
+    "path:Spell.app"
    ],
    "evidence_basis": [
     "first_party"

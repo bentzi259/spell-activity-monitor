@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Sensor names differ between Macs, and this is how Lucid learns about yours. The capability dump contains only hardware identifiers and which sensors exist. No personal data.
+        Sensor names differ between Macs, and this is how Spell learns about yours. The capability dump contains only hardware identifiers and which sensors exist. No personal data.
   - type: textarea
     id: what
     attributes:
@@ -19,7 +19,7 @@ body:
       label: Output of `--dump-capabilities`
       description: |
         Run this in Terminal and paste everything it prints:
-        `/Applications/Lucid.app/Contents/MacOS/Lucid --dump-capabilities`
+        `/Applications/Spell.app/Contents/MacOS/Spell --dump-capabilities`
         If you run the app from a build folder, use the path to that copy instead.
       render: json
     validations:
@@ -27,7 +27,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Lucid version
+      label: Spell version
     validations:
       required: true
   - type: input

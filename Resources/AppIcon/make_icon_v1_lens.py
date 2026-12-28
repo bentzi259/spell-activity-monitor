@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Lucid app icon: a glass lens over a process constellation.
+"""Spell app icon: a glass lens over a process constellation.
 
 Outside the lens the constellation is soft and dim; inside it is magnified, crisp and bright, with one amber
-node glowing (the process Lucid explains). Lucid = seeing your Mac clearly.
+node glowing (the process Spell explains). Spell = seeing your Mac clearly.
 
 Three detail levels, each drawn as SVG on the macOS 1024 grid (squircle 824 x 824 at 100,100, continuous corners)
 and rendered by headless Chrome (no window), then downscaled with Lanczos:

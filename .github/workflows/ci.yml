@@ -65,7 +65,7 @@ jobs:
           swift --version
 
       - name: Build the app
-        run: swift build -c release --product Lucid
+        run: swift build -c release --product Spell
 
       # HOW PERFORMANCE AND RENDER-BUDGET TESTS ARE EXCLUDED
       # The tests under Tests/ are Swift Testing suites (`struct XyzTests`); there are no tags. Suites that measure frame

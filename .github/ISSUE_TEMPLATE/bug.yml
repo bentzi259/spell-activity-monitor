@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in Lucid does not work as expected
+description: Something in Spell does not work as expected
 labels: ["bug"]
 body:
   - type: markdown
@@ -17,12 +17,12 @@ body:
     id: steps
     attributes:
       label: Steps to reproduce
-      placeholder: "1. Open Lucid\n2. Click ...\n3. ..."
+      placeholder: "1. Open Spell\n2. Click ...\n3. ..."
   - type: input
     id: version
     attributes:
-      label: Lucid version
-      description: Lucid menu › About Lucid
+      label: Spell version
+      description: Spell menu › About Spell
     validations:
       required: true
   - type: input
@@ -48,7 +48,7 @@ body:
   - type: dropdown
     id: install
     attributes:
-      label: How did you install Lucid?
+      label: How did you install Spell?
       options: ["Built from source", "Downloaded the release zip", "Other"]
   - type: dropdown
     id: helper

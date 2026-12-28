@@ -16,7 +16,7 @@ for (scale, name) in [(1, "background.png"), (2, "background@2x.png")] {
     NSColor(red: 0.42, green: 0.36, blue: 0.85, alpha: 0.9).setStroke(); a.stroke()
     let p = NSMutableParagraphStyle(); p.alignment = .center
     let title: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 20, weight: .semibold), .foregroundColor: NSColor(red: 0.12, green: 0.11, blue: 0.25, alpha: 1), .paragraphStyle: p]
-    ("Drag Lucid to Applications" as NSString).draw(in: NSRect(x: 0, y: 330, width: w, height: 30), withAttributes: title)
+    ("Drag Spell to Applications" as NSString).draw(in: NSRect(x: 0, y: 330, width: w, height: 30), withAttributes: title)
     NSGraphicsContext.restoreGraphicsState()
     try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] + "/" + name : name))
 }

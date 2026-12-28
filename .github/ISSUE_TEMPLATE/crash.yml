@@ -1,11 +1,11 @@
 name: Crash or hang
-description: Lucid quit unexpectedly or froze
+description: Spell quit unexpectedly or froze
 labels: ["crash"]
 body:
   - type: markdown
     attributes:
       value: |
-        If automatic problem reports are on, Lucid may already have reported this as an `auto-report` issue. Search first, and add details there if you find it.
+        If automatic problem reports are on, Spell may already have reported this as an `auto-report` issue. Search first, and add details there if you find it.
   - type: textarea
     id: what
     attributes:
@@ -15,7 +15,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Lucid version
+      label: Spell version
     validations:
       required: true
   - type: input
@@ -35,6 +35,6 @@ body:
     attributes:
       label: Crash report (optional)
       description: |
-        Open Console.app › Crash Reports, find the newest "Lucid" report, and paste the "Exception Type" and "Thread ... Crashed" sections only.
+        Open Console.app › Crash Reports, find the newest "Spell" report, and paste the "Exception Type" and "Thread ... Crashed" sections only.
         Remove any lines that contain your user name or paths first.
       render: text

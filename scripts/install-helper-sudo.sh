@@ -1,11 +1,11 @@
 #!/bin/zsh
 # Fallback installer for the root helper when SMAppService does not work.
-# Run ONCE by hand:   sudo ./scripts/install-helper-sudo.sh [path-to-LucidHelper]
-# Default helper binary: /Applications/Lucid.app/Contents/MacOS/LucidHelper
+# Run ONCE by hand:   sudo ./scripts/install-helper-sudo.sh [path-to-SpellHelper]
+# Default helper binary: /Applications/Spell.app/Contents/MacOS/SpellHelper
 # Environment: PLIST_ONLY=<file> writes the generated plist there and exits (used for lint tests; no root needed).
 set -euo pipefail
-LABEL=io.github.bentzi259.lucid.helper
-SRC=${1:-/Applications/Lucid.app/Contents/MacOS/LucidHelper}
+LABEL=io.github.bentzi259.spell.helper
+SRC=${1:-/Applications/Spell.app/Contents/MacOS/SpellHelper}
 DEST=/Library/PrivilegedHelperTools/$LABEL
 PLIST=/Library/LaunchDaemons/$LABEL.plist
 
@@ -35,9 +35,9 @@ if [[ $EUID -ne 0 ]]; then echo "run with sudo" >&2; exit 1; fi
 
 # The SMAppService daemon (label ...roothelper) claims the same MachService. With both installed launchd refuses one,
 # or the old copy answers. Refuse when the app has registered its own.
-if launchctl print system/io.github.bentzi259.lucid.roothelper >/dev/null 2>&1; then
+if launchctl print system/io.github.bentzi259.spell.roothelper >/dev/null 2>&1; then
   echo "The helper is already registered through the app (Login Items). Remove that first:" >&2
-  echo "  /Applications/Lucid.app/Contents/MacOS/Lucid --unregister-helper" >&2
+  echo "  /Applications/Spell.app/Contents/MacOS/Spell --unregister-helper" >&2
   exit 1
 fi
 
