@@ -63,6 +63,7 @@ public final class InspectorViewController: NSViewController {
     private let forceButton = NSButton(title: "Force Quit", target: nil, action: nil)
     private let revealButton = NSButton(title: "Show in Finder", target: nil, action: nil)
     private let copyButton = NSButton(title: "Copy Path", target: nil, action: nil)
+    private let moreButton = NSPopUpButton(frame: .zero, pullsDown: true)
     private let feedback = makeLabel("", font: PT.captionFont, color: .secondaryLabelColor, lines: 0)
 
     // state
@@ -159,7 +160,10 @@ public final class InspectorViewController: NSViewController {
         forceButton.hasDestructiveAction = true
         let mainRow = hStack([quitButton, forceButton], spacing: 8)
         mainRow.distribution = .fillEqually
-        let secRow = hStack([revealButton, copyButton], spacing: 8)
+        moreButton.bezelStyle = .rounded
+        moreButton.controlSize = .large
+        moreButton.translatesAutoresizingMaskIntoConstraints = false
+        let secRow = hStack([revealButton, copyButton, moreButton], spacing: 8)
         secRow.distribution = .fillEqually
         actionsBox.set([verdictTitle, verdict, mainRow, secRow, feedback])
         actionsBox.setCustomSpacing(12, after: verdict)
@@ -790,6 +794,7 @@ public final class InspectorViewController: NSViewController {
         revealButton.isEnabled = targetPath != nil
         copyButton.isEnabled = targetPath != nil
         quitButton.toolTip = allowed.canQuit ? nil : allowed.reason
+        rebuildMoreMenu()
         forceButton.toolTip = forceButton.isEnabled ? nil : allowed.reason
 
         if allowed.canQuit {
@@ -802,6 +807,69 @@ public final class InspectorViewController: NSViewController {
             verdictPill.set("No", fill: PT.pillBadFill, color: PT.bad)
             verdictText.stringValue = allowed.reason ?? "This one is not safe to quit from here."
         }
+    }
+
+    /// "More": Sample, Quit & Reopen, Sample then Force Quit, Advanced > Send Signal. Disabled entries keep the plain reason as tooltip.
+    private func rebuildMoreMenu() {
+        let main = targetGroup.flatMap { ActionPolicy.mainProcess(of: $0) } ?? targetProcess
+        let menu = moreButton.menu ?? NSMenu()
+        menu.removeAllItems()
+        menu.addItem(NSMenuItem(title: "More", action: nil, keyEquivalent: ""))   // the pull-down's own title
+        guard let main else { moreButton.isEnabled = false; return }
+        moreButton.isEnabled = true
+        func add(_ title: String, _ sel: Selector, _ v: ActionVerdict, key: String = "") {
+            let it = NSMenuItem(title: title, action: v.allowed ? sel : nil, keyEquivalent: key)
+            if !key.isEmpty { it.keyEquivalentModifierMask = [.command, .option] }
+            it.target = self; it.isEnabled = v.allowed
+            if !v.allowed { it.toolTip = v.reason }
+            menu.addItem(it)
+        }
+        let sampleV = ActionPolicy.verdict(sample: main)
+        add("Sample\u{2026}", #selector(sampleTapped), sampleV)
+        if ActionPolicy.bundlePath(ofExecutable: main.path) != nil {
+            add("Quit & Reopen", #selector(relaunchTapped), ActionPolicy.verdict(relaunch: main))
+        }
+        if sampleV.allowed && allowed.canForceQuit {
+            add("Sample, then Force Quit\u{2026}", #selector(sampleForceQuitTapped), sampleV)
+        }
+        menu.addItem(.separator())
+        let adv = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
+        let advMenu = NSMenu(title: "Advanced")
+        let sig = NSMenuItem(title: "Send Signal", action: nil, keyEquivalent: "")
+        let sv = ActionPolicy.verdict(signal: .term, for: main)
+        sig.submenu = ProcessActionUI.signalMenu(target: self, action: #selector(signalTapped(_:)), enabled: sv.allowed, reason: sv.reason)
+        advMenu.addItem(sig); adv.submenu = advMenu
+        menu.addItem(adv)
+        moreButton.menu = menu
+    }
+
+    private var actingProcess: ProcessRecord? { targetGroup.flatMap { ActionPolicy.mainProcess(of: $0) } ?? targetProcess }
+    private var actingName: String { targetGroup?.name ?? targetProcess?.name ?? "this" }
+
+    @objc private func sampleTapped() { runSample(thenForceQuit: false) }
+    @objc private func sampleForceQuitTapped() { runSample(thenForceQuit: true) }
+    private func runSample(thenForceQuit: Bool) {
+        guard let p = actingProcess else { return }
+        let g = targetGroup, tp = targetProcess
+        var force: (@MainActor () -> ActionResult)?
+        if thenForceQuit {
+            force = {
+                if let g { return ProcessActions.forceQuit(g) }
+                if let tp { return ProcessActions.forceQuit(tp) }
+                return ActionResult.refused("Nothing selected.")
+            }
+        }
+        ProcessActionUI.sample(name: actingName, process: p, window: view.window, thenForceQuit: force) { [weak self] r in
+            self?.delegate?.panelsDidRunAction(r)
+        }
+    }
+    @objc private func relaunchTapped() {
+        guard let p = actingProcess else { return }
+        ProcessActionUI.relaunch(name: actingName, process: p, window: view.window) { [weak self] r in self?.showResult(r); self?.delegate?.panelsDidRunAction(r) }
+    }
+    @objc private func signalTapped(_ sender: NSMenuItem) {
+        guard let p = actingProcess, let raw = sender.representedObject as? String, let s = UnixSignal(rawValue: raw) else { return }
+        ProcessActionUI.signal(s, name: actingName, process: p, window: view.window) { [weak self] r in self?.showResult(r); self?.delegate?.panelsDidRunAction(r) }
     }
 
     private func confirm(title: String, info: String, button: String, destructive: Bool, run: @escaping @MainActor () -> ActionResult) {

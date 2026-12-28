@@ -39,7 +39,7 @@ Every value is a number in a fixed range or one of a fixed list of words; there 
 | (every request) | `appVersion`, `build`, `macOS` (major.minor only, e.g. `26.1`) | with each batch |
 | `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores, efficiency cores, GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day |
 | `page` | which page was opened: `overview`, `apps`, `processes`, `cpu`, `memory`, `energy`, `gpu`, `disk`, `network`, `battery`, `fans`, `settings` | once per page per day |
-| `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose` | once per feature per day |
+| `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `processSample`, `processRelaunch`, `processSignal`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose` | once per feature per day |
 | `perf` | `launchTime`, `frameDrop`, `memoryPeak` as a bucket number 0 to 9 (not the measured value) | on about half of the days, once |
 | `log` | subsystem, category, error code, level (`warning`, `error`, `fault`) and a count, from a fixed list of codes. **Never the message text.** Covered by the *Problem reports* switch | at most 30 rows a day |
 
