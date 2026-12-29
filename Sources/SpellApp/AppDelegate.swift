@@ -129,6 +129,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         ReportsController.shared.start(window: shell.window, forceSheet: env["SPELL_SHOW_CONSENT"] == "1")
         // One-time offer to remove the old Lucid (after the consent sheet; never in diagnostics or test-hook runs).
         if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { LegacyLucidOffer.showAfterConsent(on: shell.window) }
+        // In-app updates: starts only with consent, never in diagnostics or test-hook runs, never for a Homebrew install.
+        Updater.shared.startIfAllowed(diagnostics: Diagnostics.enabled, testHooks: testHooks || env["SPELL_FRONT"] != nil || env["SPELL_SNAP_DIR"] != nil)
+        Updater.shared.runDebugCheckIfRequested(env: env, diagnostics: Diagnostics.enabled)   // hidden: SPELL_UPDATE_CHECK=1 with the diagnostics switch
         if let o = env["SPELL_OPEN_SETTINGS"], !o.isEmpty { openSettings(tab: SettingsTab(rawValue: o)) }   // test hook (diagnostics only)
 
         if let q = env["SPELL_FILTER"] { shell.setSearch(q) }

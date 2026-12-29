@@ -1,6 +1,8 @@
 #!/bin/zsh
 # Builds the release app and packs builds.noindex/release/Spell-<version>.dmg (drag-to-Applications window) and
-# Spell-<version>.zip (for scripts/install.sh), each with a .sha256.
+# Spell-<version>.zip (for scripts/install.sh and Sparkle), each with a .sha256, then signs the zip for Sparkle and writes
+# builds.noindex/release/appcast.xml (scripts/appcast.sh). It does not publish anything: scripts/publish-appcast.sh does.
+#   NOAPPCAST=1   skip the appcast (no signing key on this Mac)
 #   NODMG=1   skip the disk image
 #   OUT=build-x   build folder under builds.noindex/ (default build); other variables go to build-app.sh
 set -euo pipefail
@@ -18,6 +20,8 @@ ditto -c -k --keepParent "builds.noindex/$OUT/Spell.app" "$ZIP"
 echo "release: $ZIP"
 cat "$ZIP.sha256"
 
+# The appcast is made now (the zip is final); the DMG below is not part of it.
+[[ "${NOAPPCAST:-0}" == 1 ]] || ./scripts/appcast.sh
 [[ "${NODMG:-0}" == 1 ]] && exit 0
 # Disk image: Spell.app next to an Applications link over a background with an arrow. Finder writes the window
 # layout into the image's .DS_Store once (the first run asks to let the terminal control Finder); it is saved as

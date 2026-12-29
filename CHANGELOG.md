@@ -5,6 +5,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- Groundwork for in-app updates (Sparkle 2, EdDSA-signed updates from the GitHub release feed). Nothing is visible yet and no update check runs: checks stay off until you are asked. A Homebrew install is never updated by the app (use `brew upgrade --cask spell`).
+
 ## [0.10.2] - 2026-12-29 (beta)
 
 ### Changed

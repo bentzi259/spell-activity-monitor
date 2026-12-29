@@ -5,6 +5,10 @@ import PackageDescription
 let package = Package(
     name: "Spell",
     platforms: [.macOS(.v26)],
+    dependencies: [
+        // In-app updates (binary framework, pinned exactly). Linked by the app target only; see scripts/build-app.sh for how it is embedded and signed.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1"),
+    ],
     targets: [
         // Types and the XPC protocol that the app and the root helper share.
         .target(name: "SpellShared", path: "Sources/SpellShared"),
@@ -46,7 +50,7 @@ let package = Package(
         .testTarget(name: "SpellReportsTests", dependencies: ["SpellReports", "SpellCore", "SpellShared"], path: "Tests/SpellReportsTests"),
         .executableTarget(name: "SpellHelper", dependencies: ["SpellShared"], path: "Sources/SpellHelper"),
         // The app.
-        .executableTarget(name: "Spell", dependencies: ["SpellCore", "SpellHelperKit", "SpellShared", "SpellDesign", "SpellInsight", "SpellPanels", "SpellCosmos", "SpellInstruments", "SpellVitals", "SpellReports"], path: "Sources/SpellApp"),
+        .executableTarget(name: "Spell", dependencies: ["SpellCore", "SpellHelperKit", "SpellShared", "SpellDesign", "SpellInsight", "SpellPanels", "SpellCosmos", "SpellInstruments", "SpellVitals", "SpellReports", .product(name: "Sparkle", package: "Sparkle")], path: "Sources/SpellApp"),
         // CLI that calls the helper and prints what it returns (the negative test of the client check: the helper must refuse it).
         .executableTarget(name: "SpellProbe", dependencies: ["SpellHelperKit", "SpellShared", "SpellInsight", "SpellCore"], path: "Sources/SpellProbe"),
         // Dev tool, not shipped: a CLI that measures sampler cost and compares numbers with top.

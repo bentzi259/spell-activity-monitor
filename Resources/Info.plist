@@ -18,5 +18,13 @@
 	<key>LSArchitecturePriority</key><array><string>arm64</string></array>
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSHighResolutionCapable</key><true/>
+	<!-- Sparkle 2 (in-app updates). Updates are trusted by this EdDSA public key only (the app is ad-hoc signed). The
+	     private key lives in the release Mac's login Keychain under the account "spell-sparkle". The feed is a release
+	     asset on the fixed tag "appcast" (scripts/publish-appcast.sh). Checks stay off until the user consents (the UI comes later). -->
+	<key>SUFeedURL</key><string>https://github.com/bentzi259/spell-activity-monitor/releases/download/appcast/appcast.xml</string>
+	<key>SUPublicEDKey</key><string>LaZgv+BIHUBtdnwe4xCNezHADn/tngjCek6hmZzFLPw=</string>
+	<key>SUEnableAutomaticChecks</key><false/>
+	<key>SUAllowsAutomaticUpdates</key><false/>
+	<key>SUVerifyUpdateBeforeExtraction</key><true/>
 </dict>
 </plist>
