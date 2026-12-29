@@ -99,9 +99,17 @@ final class SettingsWindow: NSObject {
     }
 
     /// `tab` nil: the last one used.
-    func show(tab: SettingsTab? = nil) {
+    func show(tab: SettingsTab? = nil, offscreen: Bool = false) {
         if let tab { select(tab) }
         general.refresh(); network.refresh(); helper.refresh(); privacy.refresh()
+        if offscreen {
+            // Ordering a titled window front pulls it back onto a screen, so it is shown fully transparent and moved away in the same turn.
+            window.alphaValue = 0
+            window.orderFrontRegardless()
+            window.setFrameOrigin(NSPoint(x: 9000, y: 9000))
+            window.alphaValue = 1
+            return
+        }
         if !window.isVisible { window.center() }
         window.makeKeyAndOrderFront(nil)
     }
@@ -111,6 +119,7 @@ final class SettingsWindow: NSObject {
 
 @MainActor
 final class GeneralTab: SettingsTabController {
+    let updates = UpdatesSettingsSection()
     let appearance = NSPopUpButton(frame: .zero, pullsDown: false)
     let picture = NSPopUpButton(frame: .zero, pullsDown: false)
     let motion = MotionSettingsSection()
@@ -154,7 +163,7 @@ final class GeneralTab: SettingsTabController {
         observers.append(center.addObserver(forName: .loginAgentsDidChange, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.turnedOff.refresh() }
         })
-        return [
+        return updates.items + [
             .row(.init("Appearance", appearance)),
             .row(.init("Overview picture", picture)),
             .row(.init("Motion", motion.picker, note: motion.note)),
@@ -166,6 +175,7 @@ final class GeneralTab: SettingsTabController {
     }
 
     override func refresh() {
+        updates.refresh()
         appearance.selectItem(at: AppearanceSetting.allCases.firstIndex(of: AppearanceSetting.current) ?? 0)
         picture.selectItem(at: OverviewPicture.allCases.firstIndex(of: OverviewPicture.current) ?? 0)
         motion.refresh()
@@ -291,6 +301,7 @@ final class HelperTab: SettingsTabController {
 @MainActor
 final class PrivacyTab: SettingsTabController {
     let reports = PrivacySettingsSection()
+    let updateSwitch = UpdateCheckSwitch()
     private var boxes: [IdentitySource: NSButton] = [:]
 
     var identityBoxes: [IdentitySource: NSButton] { boxes }
@@ -300,6 +311,8 @@ final class PrivacyTab: SettingsTabController {
             .row(.init("Usage statistics", reports.usageToggle, note: reports.usageNote)),
             .row(.init("Problem reports", reports.reportsToggle, note: reports.reportsNote)),
             .row(.init(nil, reports.buttons)),
+            .separator,
+            .row(.init("Update check", updateSwitch.toggle, note: SettingsForm.note(UpdateCopy.settingsAutoNote + " No install ID is sent."))),
             .separator,
             .row(.init("Smarter process names", SettingsForm.note("Read on this Mac only. Never sent or saved."))),
         ]
@@ -314,6 +327,7 @@ final class PrivacyTab: SettingsTabController {
 
     override func refresh() {
         reports.refresh()
+        updateSwitch.refresh()
         for (s, b) in boxes { b.state = IdentitySettings.isOn(s) ? .on : .off }
     }
 

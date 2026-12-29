@@ -60,7 +60,7 @@ private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().d
         let key = try #require(info["SUPublicEDKey"] as? String)
         #expect(Data(base64Encoded: key)?.count == 32)             // an Ed25519 public key
         #expect(info["SUEnableAutomaticChecks"] as? Bool == false)  // consent comes with the UI
-        #expect(info["SUAllowsAutomaticUpdates"] as? Bool == false)
+        #expect(info["SUAllowsAutomaticUpdates"] as? Bool == true)   // the Settings option needs it; the default stays off (SUAutomaticallyUpdate)
         #expect(info["SUVerifyUpdateBeforeExtraction"] as? Bool == true)
     }
 

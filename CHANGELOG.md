@@ -6,7 +6,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ## [Unreleased]
 
 ### Added
-- Groundwork for in-app updates (Sparkle 2, EdDSA-signed updates from the GitHub release feed). Nothing is visible yet and no update check runs: checks stay off until you are asked. A Homebrew install is never updated by the app (use `brew upgrade --cask spell`).
+- **Updates from inside Spell.** A small "Update available" pill appears in the sidebar (amber and "Important update" for a critical one); it never opens a window or a sheet by itself. Click it for Sparkle's standard window: Install and Relaunch, Remind Me Later, Skip This Version. The first check runs 10 seconds after launch, then daily, and never while a sheet is open or within a minute after one. After an update a small "What's new" sheet shows the highlights once (a release with only fixes gets a one-line "Updated to" notice instead).
+- Settings › General › **Updates**: check automatically, download and install automatically (off by default), include beta versions, Check Now with the last-checked time, and the version. The automatic-check switch is also in Settings › Privacy, and **Check for Updates…** is in the Spell menu.
+- The first-launch question has a separate, ticked-by-default "Check for updates automatically" box (no install ID is sent; see docs/PRIVACY.md). Existing users get a one-time card in the sidebar and no check is made until they answer.
+- A Homebrew install only checks and shows `brew upgrade --cask spell` with a Copy button; the app never installs it.
+- scripts/release.sh refuses to build a version that has no section in this file.
 
 ## [0.10.2] - 2026-12-29 (beta)
 

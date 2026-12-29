@@ -6,7 +6,7 @@ the machine, where it goes, and how to stop it.
 **Short version:** Spell never sends process names, app names, file paths, user names, window titles, network
 addresses or anything you typed. The only thing that can leave your Mac is an anonymous *problem report* made
 of fixed numbers and labels, sent **only if you chose "Send automatically"** on first launch. Reports end up
-in **public** GitHub issues, so they are designed to be harmless in public.
+in **public** GitHub issues, so they are designed to be harmless in public. The one other thing Spell does by itself is the **update check**: once a day it asks GitHub whether a newer version exists (see below).
 
 ## What Spell reads on your Mac
 
@@ -18,9 +18,20 @@ Everything stays on the Mac and is shown only in the app window:
   The helper is read-only and answers only the Spell app; see [SECURITY.md](../SECURITY.md).
 - Optionally, on-device Apple Intelligence to explain what a process does. That runs on your Mac and nothing is sent.
 
-Spell has no account and no advertising. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two and the speed test, it makes no network connections of its own.
+Spell has no account and no advertising. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two, the speed test and the update check, it makes no network connections of its own.
 
 - **Speed test:** the Network page can measure your line with macOS's own `networkQuality` tool, which contacts Apple's test servers. Spell sends nothing about you. A test runs by itself when you open the Network page and the last one is over an hour old, and once a day in the background (only on Wi-Fi or Ethernet, on power, off Low Power Mode and when the network is quiet). It never runs on a hotspot or in Low Data Mode, and only while Spell is open. A test downloads as fast as your line allows for up to 10 seconds. Turn it off in Settings › Network, or with `defaults write io.github.bentzi259.spell SpeedTestAuto -bool false`. The last 10 results stay on your Mac in `~/Library/Application Support/Spell/speed-results.json`.
+
+## Update check
+
+Spell can look for a newer version of itself. This is **not** usage statistics: it sends no install ID and no body, and it is a separate switch.
+
+- **What is sent:** a plain request for one file. GitHub sees your IP address and the user agent `Spell/<version>` (your Spell version), like any download. No Sparkle system profile, no install ID, nothing about your processes, apps or Mac.
+- **Where:** `github.com` (the `appcast.xml` file of this repository's release tagged `appcast`). Updates are downloaded from the same repository's releases and are installed only if their EdDSA signature matches the key built into Spell.
+- **How often:** once a day, and a few seconds after you open Spell. The first check never happens before you have answered.
+- **Never sent:** the install ID, the system profile, anything about what runs on your Mac.
+- **Turn it off:** the box on the first-launch question ("Check for updates automatically", ticked by default and separate from the two statistics answers, so *Don't share* does not turn it off), or Settings › General › Updates, or Settings › Privacy. Users of an earlier version are asked once by a card in the sidebar and no check is made until they answer. **Check for Updates…** in the Spell menu asks once, whatever the switch says.
+- **Homebrew installs:** Spell only reads the same file and tells you to run `brew upgrade --cask spell`; it never installs an update itself.
 
 ## Usage statistics
 

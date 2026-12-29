@@ -31,7 +31,7 @@ The fan is loud. Activity Monitor says `mds_stores` is at 99%, or `kernel_task` 
 
 **Spell tells you, in the app.** It groups processes under the app that owns them and explains each one: what it does, why it may be using CPU, memory, energy, disk or network, whether that is normal, and what happens if it stops. Then it draws your Mac (every core, the GPU, memory, disk) so you can see where the load is.
 
-**No account. No ads. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Nothing leaves your Mac unless you say yes** ([privacy](#privacy)). Beta (0.9): run it next to Activity Monitor for now.
+**No account. No ads. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Statistics and reports leave your Mac only if you say yes; the update check sends no ID** ([privacy](#privacy)). Beta (0.9): run it next to Activity Monitor for now.
 
 ## Install
 
@@ -45,6 +45,8 @@ With [Homebrew](https://brew.sh):
 ```sh
 brew install --cask bentzi259/tap/spell
 ```
+
+Spell checks GitHub once a day for a newer version (no install ID is sent; turn it off in Settings › General) and asks before it installs anything; a Homebrew install is told to run `brew upgrade --cask spell` instead.
 
 Prefer the Terminal without Homebrew? Download the `.zip` from the same release and, from a clone of this repo, run:
 
@@ -114,7 +116,7 @@ Also: **group by git project** (repo, worktrees, dev servers) so you can tell wh
 
 ## Privacy
 
-No account, no ads. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two and the speed test, Spell makes no network connections of its own.
+No account, no ads. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two, the speed test and the update check, Spell makes no network connections of its own.
 
 - **Problem reports** (if Spell crashes, hangs or a sensor fails) hold fixed numbers and labels only: never process names, app names, paths, user names or anything you typed.
 - **Usage statistics** (which Mac model, chip and macOS, which pages and features are used) are fixed labels and counts, tied only to a random install ID you can reset. Full field list and caps: [docs/PRIVACY.md](docs/PRIVACY.md). They are stored in the EU.

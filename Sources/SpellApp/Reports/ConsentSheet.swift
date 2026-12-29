@@ -27,6 +27,9 @@ final class ConsentSheet: NSObject {
     private let panel: NSPanel
     private weak var parent: NSWindow?
     private let onAnswer: (Bool) -> Void
+    private let onUpdates: (Bool) -> Void
+    /// "Check for updates automatically": ticked by default, separate from the two statistics answers.
+    let updatesBox = NSButton(checkboxWithTitle: UpdateCopy.consentCheckbox, target: nil, action: nil)
     private let example: @MainActor () async -> String
     private let stack = NSStackView()
     private var exampleView: NSScrollView?
@@ -45,7 +48,7 @@ final class ConsentSheet: NSObject {
     static let dontShareTitle = "Don\u{2019}t share"
 
     static func present(on window: NSWindow, controller: ReportsController) {
-        let s = ConsentSheet(parent: window, onAnswer: { controller.choose(share: $0) }, example: {
+        let s = ConsentSheet(parent: window, onAnswer: { controller.choose(share: $0) }, onUpdates: { Updater.shared.setConsent($0) }, example: {
             let usage = TelemetryController.shared.engine.exampleJSON()
             let report = await controller.engine.exampleReport().json()
             return "// Usage statistics (one request)\n" + usage + "\n\n// Problem report (only if something fails)\n" + report
@@ -58,8 +61,9 @@ final class ConsentSheet: NSObject {
     }
 
     /// `onAnswer(true)` = Share anonymously. The sheet never answers by itself: nothing is shared before a button is pressed.
-    init(parent: NSWindow?, onAnswer: @escaping (Bool) -> Void, example: @escaping @MainActor () async -> String) {
+    init(parent: NSWindow?, onAnswer: @escaping (Bool) -> Void, onUpdates: @escaping (Bool) -> Void = { _ in }, example: @escaping @MainActor () async -> String) {
         self.onAnswer = onAnswer
+        self.onUpdates = onUpdates
         self.example = example
         self.parent = parent
         panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 260), styleMask: [.titled], backing: .buffered, defer: false)
@@ -78,6 +82,13 @@ final class ConsentSheet: NSObject {
             t.preferredMaxLayoutWidth = 436
             stack.addArrangedSubview(t)
         }
+        let upd = NSTextField(wrappingLabelWithString: UpdateCopy.consentLine)
+        upd.font = NSFont.systemFont(ofSize: 12.5)
+        upd.preferredMaxLayoutWidth = 436
+        stack.addArrangedSubview(upd)
+        updatesBox.state = .on
+        updatesBox.setAccessibilityLabel(UpdateCopy.consentCheckbox)
+        stack.addArrangedSubview(updatesBox)
         exampleButton.title = "See an example"
         exampleButton.bezelStyle = .inline
         exampleButton.target = self; exampleButton.action = #selector(toggleExample)
@@ -114,7 +125,7 @@ final class ConsentSheet: NSObject {
             Task { @MainActor in
                 let json = await example()
                 let v = makeJSONView(json, height: 260)
-                stack.insertArrangedSubview(v, at: Self.lines.count + 2)
+                stack.insertArrangedSubview(v, at: (stack.arrangedSubviews.firstIndex(of: exampleButton) ?? 0) + 1)
                 exampleView = v
                 stack.superview?.layoutSubtreeIfNeeded()
                 panel.setContentSize(stack.superview!.fittingSize)
@@ -129,6 +140,7 @@ final class ConsentSheet: NSObject {
     func press(_ share: Bool) { finish(share) }
 
     private func finish(_ share: Bool) {
+        onUpdates(updatesBox.state == .on)   // its own answer: "Don\u{2019}t share" does not turn updates off
         onAnswer(share)
         parent?.endSheet(panel)
         panel.orderOut(nil)

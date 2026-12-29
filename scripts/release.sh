@@ -8,6 +8,7 @@
 set -euo pipefail
 cd "${0:A:h}/.."
 VER=$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)
+./scripts/check-changelog.sh "$VER"   # no CHANGELOG section, no release: the update pill and What's new are made from it
 OUT=${OUT:-build}
 CONFIG=release ./scripts/build-app.sh
 mkdir -p builds.noindex/release

@@ -129,8 +129,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         ReportsController.shared.start(window: shell.window, forceSheet: env["SPELL_SHOW_CONSENT"] == "1")
         // One-time offer to remove the old Lucid (after the consent sheet; never in diagnostics or test-hook runs).
         if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { LegacyLucidOffer.showAfterConsent(on: shell.window) }
-        // In-app updates: starts only with consent, never in diagnostics or test-hook runs, never for a Homebrew install.
-        Updater.shared.startIfAllowed(diagnostics: Diagnostics.enabled, testHooks: testHooks || env["SPELL_FRONT"] != nil || env["SPELL_SNAP_DIR"] != nil)
+        // In-app updates: the first check runs 10 s after launch and only with consent; never in diagnostics or test-hook runs, and a
+        // Homebrew install is only told, never updated by the app. The sidebar pill, the sheets and the quiet rules are in Update/.
+        let quietRun = testHooks || env["SPELL_FRONT"] != nil || env["SPELL_SNAP_DIR"] != nil
+        Updater.shared.configure(diagnostics: Diagnostics.enabled, testHooks: quietRun)
+        Updater.shared.scheduleLaunchChecks()
+        UpdateCoordinator.shared.helperHealth = { [weak self] in self?.shell?.helperHealth ?? .unknown }
+        UpdateCoordinator.shared.start(window: shell.window, banner: shell.updateBanner, quietRun: Diagnostics.enabled || quietRun)
+        if Diagnostics.enabled, let ui = env["SPELL_UPDATE_UI"], !ui.isEmpty {   // test hook: force one update UI state (pill, critical, brew, whatsnew, notice, card)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { UpdateCoordinator.shared.applyHook(ui) }
+        }
         Updater.shared.runDebugCheckIfRequested(env: env, diagnostics: Diagnostics.enabled)   // hidden: SPELL_UPDATE_CHECK=1 with the diagnostics switch
         if let o = env["SPELL_OPEN_SETTINGS"], !o.isEmpty { openSettings(tab: SettingsTab(rawValue: o)) }   // test hook (diagnostics only)
 
@@ -225,6 +233,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // Real capture of our own window (glass included); SPELL_SNAPSHOT_METHOD=cache forces the old cacheDisplay path.
         var png: Data? = nil
         if env["SPELL_SNAPSHOT_METHOD"] != "cache", let w = shell?.window { png = WindowCapture.png(of: w) }
+        // SPELL_SNAPSHOT_WINDOW=sheet|settings captures the sheet on the main window or the Settings window instead (diagnostics only).
+        if let which = env["SPELL_SNAPSHOT_WINDOW"], let target = which == "sheet" ? shell?.window.attachedSheet : which == "settings" ? settingsWindow?.window : nil {
+            png = WindowCapture.png(of: target)
+        }
         if png == nil { png = shell?.snapshotPNG() }
         let ok = (try? png?.write(to: URL(fileURLWithPath: path))) != nil
         print("SPELL_SNAPSHOT written=\(ok) path=\(path) \(shell?.statsLine ?? "")")
@@ -251,6 +263,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
         let app = submenu("Spell")
         item(app, "About Spell", #selector(NSApplication.orderFrontStandardAboutPanel(_:)))
+        item(app, UpdateCopy.menuCheck, #selector(checkForUpdates(_:)), target: self)   // no shortcut: like the system apps
         app.addItem(.separator())
         item(app, "Settings\u{2026}", #selector(openSettings(_:)), ",", target: self)
         app.addItem(.separator())
@@ -353,10 +366,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     private var settingsWindow: SettingsWindow?
     @objc private func openSettings(_ sender: Any?) { openSettings(tab: nil) }
+    @objc private func checkForUpdates(_ sender: Any?) { UpdateCoordinator.shared.checkNow() }
     private func openSettings(tab: SettingsTab?) {
         TelemetryController.shared.settingsOpened()
         if settingsWindow == nil { settingsWindow = SettingsWindow(helperHealth: { [weak self] in self?.shell?.helperHealth ?? .unknown }) }
-        settingsWindow?.show(tab: tab)
+        // SPELL_SNAPSHOT_WINDOW=settings (diagnostics): the window is drawn far off every screen so a shot never covers the user's work.
+        settingsWindow?.show(tab: tab, offscreen: env["SPELL_SNAPSHOT_WINDOW"] == "settings")
     }
 
     @objc private func setMotion(_ sender: NSMenuItem) {
@@ -389,6 +404,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let shell else { return true }
+        if item.action == #selector(checkForUpdates(_:)) {
+            let can = Updater.shared.canCheck
+            item.title = can ? UpdateCopy.menuCheck : UpdateCopy.menuChecking
+            return can
+        }
         if item.action == #selector(setMotion(_:)) {
             // Reduce Motion (System Settings > Accessibility > Display) forces Still: the choices are disabled and say so.
             let reduce = MotionSetting.reduceMotion

@@ -24,7 +24,7 @@
 	<key>SUFeedURL</key><string>https://github.com/bentzi259/spell-activity-monitor/releases/download/appcast/appcast.xml</string>
 	<key>SUPublicEDKey</key><string>LaZgv+BIHUBtdnwe4xCNezHADn/tngjCek6hmZzFLPw=</string>
 	<key>SUEnableAutomaticChecks</key><false/>
-	<key>SUAllowsAutomaticUpdates</key><false/>
+	<key>SUAllowsAutomaticUpdates</key><true/>
 	<key>SUVerifyUpdateBeforeExtraction</key><true/>
 </dict>
 </plist>

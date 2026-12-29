@@ -29,6 +29,8 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
     private let table = NSTableView()
     private let scroll = NSScrollView()
     private let status = SidebarStatusView()
+    /// The update pill / one-time consent card / "Updated to" notice, above the helper card (see Update/).
+    let banner = UpdateBannerView()
     private var values: [ViewKind: String] = [:]
     private var suppress = false
     private var showsBattery = false
@@ -41,6 +43,9 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         let v = SidebarRoot()
         v.scroll = scroll
         v.status = status
+        v.banner = banner
+        banner.onSizeChange = { [weak v] in v?.needsLayout = true }
+        v.setAccessibilityCustomRotors([banner.makeRotor()])
         view = v
         let col = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("c"))
         table.addTableColumn(col)
@@ -57,6 +62,7 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
         scroll.hasVerticalScroller = false
         scroll.automaticallyAdjustsContentInsets = true
         v.addSubview(scroll)
+        v.addSubview(banner)
         v.addSubview(status)
     }
 
@@ -182,12 +188,15 @@ final class SidebarViewController: NSViewController, NSTableViewDataSource, NSTa
 private final class SidebarRoot: NSView {
     var scroll: NSScrollView?
     var status: SidebarStatusView?
+    var banner: UpdateBannerView?
     override var isFlipped: Bool { true }
     override func layout() {
         super.layout()
         let h = status?.fittingHeight(width: bounds.width) ?? 0
+        let bh = banner?.fittingHeight(width: bounds.width) ?? 0
         status?.frame = NSRect(x: 0, y: bounds.height - h, width: bounds.width, height: h)
-        scroll?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - h))
+        banner?.frame = NSRect(x: 0, y: bounds.height - h - bh, width: bounds.width, height: bh)
+        scroll?.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - h - bh))
     }
 }
 
