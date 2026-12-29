@@ -109,7 +109,8 @@ public final class TelemetryEngine: @unchecked Sendable {
     }
 
     /// The requests that would be sent for what is queued now (identified events with the install id first, then anonymous ones).
-    public func pendingBatches(now: Date = Date()) -> [TelemetryBatch] {
+    public func pendingBatches(now: Date? = nil) -> [TelemetryBatch] {
+        let now = now ?? clock()   // the engine's clock, like enqueue, so the age limit and the queue agree
         let usage = usageOn, rep = reportsOn
         let q = store.queued().filter { now.timeIntervalSince1970 - TimeInterval($0.ts) <= TelemetryStore.maxAge && ($0.event.isUsage ? usage : rep) }
         return Self.batches(from: q.map(\.event), id: settings.installID(), machine: context())

@@ -25,12 +25,14 @@ struct PerfPolicyTests {
         #expect(p.fps(.interacting, now: 104, constrained: false) == 60)
         #expect(p.fps(.ambient, now: 104.5, constrained: false) == 30)
     }
-    @Test func constrainedWhenBatteryLowPowerOrThermal() {
-        #expect(!PowerPolicy.constrained(lowPower: false, thermal: .nominal, onBattery: false))
-        #expect(PowerPolicy.constrained(lowPower: true, thermal: .nominal, onBattery: false))
-        #expect(PowerPolicy.constrained(lowPower: false, thermal: .nominal, onBattery: true))
-        #expect(PowerPolicy.constrained(lowPower: false, thermal: .serious, onBattery: false))
-        #expect(!PowerPolicy.constrained(lowPower: false, thermal: .fair, onBattery: false))
+    @Test func constrainedOnlyInLowPowerOrThermalNotOnBattery() {
+        #expect(!PowerPolicy.constrained(lowPower: false, thermal: .nominal))
+        #expect(PowerPolicy.constrained(lowPower: true, thermal: .nominal))
+        #expect(PowerPolicy.constrained(lowPower: false, thermal: .serious))
+        #expect(PowerPolicy.constrained(lowPower: false, thermal: .critical))
+        #expect(!PowerPolicy.constrained(lowPower: false, thermal: .fair))
+        #expect(PowerPolicy.reason(lowPower: true, thermal: .serious) == "Low Power Mode is on")
+        #expect(PowerPolicy.reason(lowPower: false, thermal: .serious) == "the Mac is hot")
     }
     @Test(.enabled(if: hasMetalDevice)) func gpuContextCachesLibrariesAndPipelines() throws {
         let g = try #require(GPUContext.shared)

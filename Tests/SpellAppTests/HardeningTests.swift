@@ -120,5 +120,9 @@ import SpellHelperKit
     #expect(MotionSetting.current == .full)
     #expect(MotionSettingsSection.explanation(.full, reduceMotion: false).contains("Calm by itself"))
     #expect(MotionSettingsSection.explanation(.full, reduceMotion: true).contains("Reduce Motion"))
+    #expect(MotionSettingsSection.explanation(.full, reduceMotion: false).contains("also on battery"))
+    #expect(MotionSettingsSection.explanation(.full, reduceMotion: false, calmBecause: "Low Power Mode is on").hasSuffix("Now Calm: Low Power Mode is on."))
+    #expect(!MotionSettingsSection.explanation(.full, reduceMotion: true, calmBecause: "the Mac is hot").contains("Now Calm"))
+    #expect(!MotionSettingsSection.explanation(.calm, reduceMotion: false, calmBecause: "the Mac is hot").contains("Now Calm"))
 }
 

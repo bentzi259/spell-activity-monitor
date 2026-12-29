@@ -28,7 +28,7 @@ enum MotionSetting: String, CaseIterable {
     /// What the app actually does: the choice, or Still when Reduce Motion is on. Every consumer reads this.
     static var effective: MotionSetting {
         let m = MotionSetting(rawValue: current.level.effective(reduceMotion: reduceMotion).rawValue) ?? .still
-        return m == .full && PowerPolicy.isConstrained ? .calm : m   // battery, Low Power, thermal serious: Full becomes Calm
+        return m == .full && PowerPolicy.isConstrained ? .calm : m   // Low Power, thermal serious: Full becomes Calm (battery alone does not)
     }
 
     /// Re-posts `didChange` when the system accessibility options change (Reduce Motion), so pages re-evaluate.

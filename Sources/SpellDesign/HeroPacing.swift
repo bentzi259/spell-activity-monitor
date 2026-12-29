@@ -54,10 +54,23 @@ public struct HeroPacer: Sendable {
     public mutating func reset() { lastActive = 0 }
 }
 
-/// Battery, Low Power Mode or a serious / critical thermal state: heroes and pictures drop from Full to Calm.
+/// Low Power Mode or a serious / critical thermal state: heroes and pictures drop from Full to Calm.
+/// Battery alone does not: a user who picks Full gets Full (owner decision 2026-12-29).
 public enum PowerPolicy {
-    public static func constrained(lowPower: Bool, thermal: ProcessInfo.ThermalState, onBattery: Bool) -> Bool {
-        lowPower || onBattery || thermal == .serious || thermal == .critical
+    public static func constrained(lowPower: Bool, thermal: ProcessInfo.ThermalState) -> Bool {
+        reason(lowPower: lowPower, thermal: thermal) != nil
+    }
+
+    /// Why Full is running as Calm right now, in a few words, or nil.
+    public static func reason(lowPower: Bool, thermal: ProcessInfo.ThermalState) -> String? {
+        if lowPower { return "Low Power Mode is on" }
+        if thermal == .serious || thermal == .critical { return "the Mac is hot" }
+        return nil
+    }
+
+    public static var reason: String? {
+        let p = ProcessInfo.processInfo
+        return reason(lowPower: p.isLowPowerModeEnabled, thermal: p.thermalState)
     }
 
     nonisolated(unsafe) private static var cached: (at: TimeInterval, onBattery: Bool) = (0, false)
@@ -76,10 +89,7 @@ public enum PowerPolicy {
         return b
     }
 
-    public static var isConstrained: Bool {
-        let p = ProcessInfo.processInfo
-        return constrained(lowPower: p.isLowPowerModeEnabled, thermal: p.thermalState, onBattery: onBattery)
-    }
+    public static var isConstrained: Bool { reason != nil }
 
     /// Notification names that mean "re-evaluate".
     public static let changeNotifications: [Notification.Name] = [.NSProcessInfoPowerStateDidChange, ProcessInfo.thermalStateDidChangeNotification]

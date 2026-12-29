@@ -1,4 +1,5 @@
 import AppKit
+import SpellDesign
 
 /// Settings > General > Motion: the same choice as View > Motion (Full, Calm, Still), with what each one does.
 @MainActor
@@ -29,7 +30,7 @@ final class MotionSettingsSection: NSObject {
     func refresh() {
         let current = MotionSetting.current
         picker.selectedSegment = MotionSetting.allCases.firstIndex(of: current) ?? 0
-        note.stringValue = Self.explanation(current, reduceMotion: MotionSetting.reduceMotion)
+        note.stringValue = Self.explanation(current, reduceMotion: MotionSetting.reduceMotion, calmBecause: PowerPolicy.reason)
     }
 
     @objc private func picked() {
@@ -38,10 +39,12 @@ final class MotionSettingsSection: NSObject {
         MotionSetting.current = all[picker.selectedSegment]
     }
 
-    static func explanation(_ m: MotionSetting, reduceMotion: Bool) -> String {
-        let what: String
+    static func explanation(_ m: MotionSetting, reduceMotion: Bool, calmBecause: String? = nil) -> String {
+        var what: String
         switch m {
-        case .full: what = "Full: the pictures move smoothly all the time. On battery, in Low Power Mode or when the Mac is hot, Spell switches to Calm by itself."
+        case .full:
+            what = "Full: the pictures move smoothly all the time, also on battery. In Low Power Mode or when the Mac is hot, Spell switches to Calm by itself."
+            if let why = calmBecause, !reduceMotion { what += " Now Calm: \(why)." }
         case .calm: what = "Calm: slower, lighter motion that settles between updates. Uses the least energy while still moving."
         case .still: what = "Still: no animation at all; the pictures redraw only when the numbers change."
         }

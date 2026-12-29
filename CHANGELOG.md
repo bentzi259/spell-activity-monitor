@@ -5,6 +5,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Changed
+- Motion **Full** now stays Full on battery; only Low Power Mode or a hot Mac switch it to Calm, and Settings › Motion says so while it happens ("Now Calm: Low Power Mode is on").
+
+### Fixed
+- Waiting usage statistics older than 7 days were judged by the wall clock instead of the engine's clock (a test failed from 12-29 on; no effect on sending).
+
 ## [0.10.1] - 2026-12-29 (beta)
 
 ### Added
