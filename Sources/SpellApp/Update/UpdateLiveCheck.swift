@@ -51,7 +51,7 @@ final class UpdateLiveCheck {
             case .pill(let v, let critical):
                 once("pill", "pill shown: \"\(b.testing.title)\" / \(v) critical=\(critical)")
                 if seen.insert("pill-click").inserted { log("clicking the pill"); b.testing.open.performClick(nil) }
-            case .restart(let v): once("restart", "restart pill shown: \(v)")
+            case .restart(let v, _): once("restart", "restart pill shown: \(v)")
             case .notice(let t): once("notice-" + t, "notice shown: \(t)")
             case .card: once("card", "consent card shown")
             }

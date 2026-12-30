@@ -27,6 +27,7 @@ enum UpdateCopy {
     static let pillTitle = "Update available"
     static let pillTitleCritical = "Important update"
     static let restartTitle = "Restart to update"
+    static let restartTitleCritical = "Restart for important update"
     static func pillAccessibility(version: String, critical: Bool) -> String {
         critical ? "Important update: Spell \(version) is available. Opens update details." : "Spell \(version) is available. Opens update details."
     }
@@ -73,7 +74,7 @@ enum UpdateCopy {
     static let cardTitle = "Get updates in Spell"
     static let cardBody = "Spell checks GitHub once a day. GitHub sees only your IP address and Spell version."
     static let cardOn = "Turn on"
-    static let cardNotNow = "Not now"
+    static let cardNotNow = "No thanks"
 }
 
 /// "2 hours ago", or "never". `now` is injected for tests.

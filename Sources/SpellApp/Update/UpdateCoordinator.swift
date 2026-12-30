@@ -222,6 +222,8 @@ final class UpdateCoordinator {
         scheduleWake(now: t, key: key)
     }
 
+    func receiveOfferForTesting(_ o: UpdateOffer) { logic.receive(o) }
+
     func bannerContent(now t: Date, key: Bool, sheetUp: Bool) -> UpdateBannerContent? {
         if let until = noticeUntil {
             if t < until, let v = noticeText { return .notice(v) }
@@ -229,7 +231,7 @@ final class UpdateCoordinator {
         }
         if cardPending, cardShown || (key && !sheetUp && logic.gate.isQuiet(now: t)) { return .card }
         if let o = logic.offer, logic.isVisible(now: t, windowKey: key, busy: isBusy()) {
-            return o.readyToRestart ? .restart(version: o.version) : .pill(version: o.version, critical: o.critical)
+            return o.readyToRestart ? .restart(version: o.version, critical: o.critical) : .pill(version: o.version, critical: o.critical)
         }
         return nil
     }
@@ -287,7 +289,7 @@ final class UpdateCoordinator {
         defaults.set(all, forKey: Self.notesKey)
     }
 
-    // MARK: test hook (diagnostics only): SPELL_UPDATE_UI=pill|critical|restart|brew|whatsnew|whatsnew-silent|notice|card
+    // MARK: test hook (diagnostics only): SPELL_UPDATE_UI=pill|critical|restart|restart-critical|brew|whatsnew|whatsnew-silent|notice|card
 
     static let sampleOffer = UpdateOffer(version: "0.11.0", build: "6", critical: false,
                                          highlights: ["Check for updates from inside Spell", "Battery page shows the cycle count", "Memory page opens 40% faster"],
@@ -299,6 +301,7 @@ final class UpdateCoordinator {
         case "pill": logic.receive(Self.sampleOffer)
         case "critical": var o = Self.sampleOffer; o.critical = true; logic.receive(o)
         case "restart": var o = Self.sampleOffer; o.readyToRestart = true; logic.receive(o)
+        case "restart-critical": var o = Self.sampleOffer; o.critical = true; o.readyToRestart = true; logic.receive(o)
         case "brew": presentHomebrew(Self.sampleOffer, on: window)
         case "whatsnew": presentWhatsNew(version: "0.11.0", bullets: Self.sampleOffer.highlights, silent: false)
         case "whatsnew-silent": presentWhatsNew(version: "0.11.0", bullets: Self.sampleOffer.highlights, silent: true)

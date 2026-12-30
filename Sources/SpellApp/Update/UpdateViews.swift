@@ -7,7 +7,7 @@ import SpellDesign
 enum UpdateBannerContent: Equatable {
     case pill(version: String, critical: Bool)
     /// Auto-install finished downloading: one click restarts into the new version.
-    case restart(version: String)
+    case restart(version: String, critical: Bool = false)
     case card
     case notice(String)
 }
@@ -65,7 +65,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         turnOn.target = self; turnOn.action = #selector(cardYes)
         notNow.target = self; notNow.action = #selector(cardNo)
         turnOn.setAccessibilityLabel("Turn on automatic update checks")
-        notNow.setAccessibilityLabel("Not now")
+        notNow.setAccessibilityLabel(UpdateCopy.cardNotNow)
         for v in [icon, title, subtitle, cardBody, openButton, dismissButton, turnOn, notNow] as [NSView] { plate.addSubview(v) }
         isHidden = true
     }
@@ -106,11 +106,11 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             subtitle.stringValue = v
             openButton.setAccessibilityLabel(UpdateCopy.pillAccessibility(version: v, critical: critical))
             openButton.toolTip = UpdateCopy.pillAccessibility(version: v, critical: critical)
-        case .restart(let v):
+        case .restart(let v, let critical):
             isCard = false
-            tint = .systemGreen
-            icon.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
-            title.stringValue = UpdateCopy.restartTitle
+            tint = critical ? .systemOrange : .systemGreen
+            icon.image = NSImage(systemSymbolName: critical ? "exclamationmark.circle.fill" : "arrow.triangle.2.circlepath.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
+            title.stringValue = critical ? UpdateCopy.restartTitleCritical : UpdateCopy.restartTitle
             subtitle.stringValue = v
             openButton.setAccessibilityLabel(UpdateCopy.restartAccessibility(version: v))
             openButton.toolTip = UpdateCopy.restartAccessibility(version: v)
@@ -200,7 +200,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         let text: String
         switch c {
         case .pill(_, let critical): text = critical ? UpdateCopy.pillTitleCritical : UpdateCopy.pillTitle
-        case .restart: text = UpdateCopy.restartTitle
+        case .restart(_, let critical): text = critical ? UpdateCopy.restartTitleCritical : UpdateCopy.restartTitle
         case .card: text = UpdateCopy.cardTitle
         case .notice(let t): text = t
         }

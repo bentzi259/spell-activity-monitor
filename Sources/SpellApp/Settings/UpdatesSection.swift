@@ -28,6 +28,8 @@ final class UpdatesSettingsSection: NSObject {
         beta.target = self; beta.action = #selector(betaToggled)
         beta.setAccessibilityLabel(UpdateCopy.settingsBeta)
         checkNow.bezelStyle = .rounded
+        // The note's final text, set before the tab measures itself: a longer first text leaves spare height that the grid spreads as a gap.
+        installNote.stringValue = updater.isHomebrew ? UpdateCopy.settingsInstallBrewNote : UpdateCopy.settingsInstallNote
         checkNow.target = self; checkNow.action = #selector(checkNowPressed)
         checkNow.setAccessibilityLabel(UpdateCopy.checkNow)
         observer = NotificationCenter.default.addObserver(forName: Updater.didChange, object: nil, queue: .main) { [weak self] _ in
@@ -38,6 +40,7 @@ final class UpdatesSettingsSection: NSObject {
 
     /// The rows for the top of the General tab (a separator follows).
     var items: [SettingsForm.Item] {
+        refresh()   // hidden rows (no version, no beta) must be hidden before the tab measures itself, or their height stays as a gap
         let top = NSStackView(views: [version, status])
         top.orientation = .vertical; top.alignment = .leading; top.spacing = 3
         // The beta switch shares the Check Now row: a hidden arranged view collapses in a stack, a hidden grid row would leave a gap.

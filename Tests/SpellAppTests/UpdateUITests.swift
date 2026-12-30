@@ -325,6 +325,24 @@ private let feedXML = """
         #expect(b.testing.open.accessibilityLabel() == "Spell 0.11.0 is downloaded. Restarts Spell to finish updating.")
     }
 
+    @Test func criticalDownloadedUpdateKeepsTheAmberPill() {
+        let b = UpdateBannerView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
+        b.set(.restart(version: "0.11.0", critical: true), animated: false)
+        #expect(b.testing.title == "Restart for important update")
+        let d = UserDefaults(suiteName: "restart-crit-\(UUID())")!
+        let c = UpdateCoordinator(updater: Updater(defaults: d, caskroomPaths: [], exists: { _ in false }), defaults: d)
+        var o = UpdateCoordinator.sampleOffer; o.critical = true; o.readyToRestart = true
+        c.receiveOfferForTesting(o)
+        if case .restart(_, let crit)? = c.bannerContent(now: Date(), key: true, sheetUp: false) { #expect(crit) } else { Issue.record("expected the restart pill") }
+    }
+
+    @Test func cardAnswerWordingIsNoThanks() {
+        let b = UpdateBannerView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
+        b.set(.card, animated: false)
+        #expect(b.testing.dismiss.accessibilityLabel() == "No thanks" && b.testing.dismiss.toolTip == "No thanks")
+        #expect(b.testing.notNow.title == "No thanks")
+    }
+
     @Test func linkButtonsLookLikeLinksAndTheDefaultIsAccent() throws {
         let s = WhatsNewSheet(parent: nil, version: "0.11.0", silent: false, bullets: ["a", "b"], helperChanged: false, shimmer: false, onSeeAll: {})
         #expect(!s.seeAll.isBordered && s.seeAll.contentTintColor == .linkColor)
