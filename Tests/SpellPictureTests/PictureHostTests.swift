@@ -178,6 +178,45 @@ struct HeroWatchdogTests {
         #expect(HeroWatchdog.recoveries == before + 2, "a stall that lasts half a minute counts again")
     }
 
+    @Test func screenAwarenessTracksSleepLockScreensaverAndSession() {
+        let a = ScreenAwareness()
+        #expect(a.isAwake)
+        let pairs: [(ScreenAwareness.Event, ScreenAwareness.Event)] = [(.displaysSlept, .displaysWoke), (.locked, .unlocked), (.screensaverStarted, .screensaverStopped), (.sessionResigned, .sessionBecameActive)]
+        for (on, off) in pairs {
+            a.apply(on); #expect(!a.isAwake)
+            a.apply(off); #expect(a.isAwake)
+        }
+        a.apply(.locked); a.apply(.displaysSlept); a.apply(.unlocked)
+        #expect(!a.isAwake, "still asleep after unlock")
+        a.apply(.displaysWoke); #expect(a.isAwake)
+    }
+
+    @Test func aDisplayAsleepGateStopsStallsAndGivesAFreshGraceOnWake() {
+        let (owner, host) = rig()
+        let t = 9000.0
+        HeroWatchdog.record(layer: host.metalLayer, at: t)
+        let before = HeroWatchdog.recoveries
+        var awake = true
+        let gated: @MainActor (NSView) -> Bool = { $0 === host && awake }   // what isOnScreen does with `screen.isAwake`
+        HeroWatchdog.check(now: t, onScreen: gated)
+        awake = false
+        for k in 1...30 { HeroWatchdog.check(now: t + Double(k), onScreen: gated) }
+        #expect(owner.recovered == 0 && HeroWatchdog.recoveries == before, "asleep: not a stall")
+        awake = true
+        HeroWatchdog.check(now: t + 31, onScreen: gated)
+        #expect(owner.recovered == 0, "just woke: fresh grace period")
+        HeroWatchdog.check(now: t + 32, onScreen: gated)
+        HeroWatchdog.check(now: t + 33, onScreen: gated)
+        #expect(owner.recovered == 1, "a real stall after waking is still caught")
+    }
+
+    @Test func isOnScreenIsFalseWhileTheScreenIsAsleep() {
+        let (_, host) = rig()
+        HeroWatchdog.screen.apply(.displaysSlept)
+        defer { HeroWatchdog.screen.apply(.displaysWoke) }
+        #expect(!HeroWatchdog.isOnScreen(host))
+    }
+
     @Test func aDeliberatelyPausedVisibleHostIsNeverRecoveredOrCounted() {
         let (owner, host) = rig()
         owner.expects = false

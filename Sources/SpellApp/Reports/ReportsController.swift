@@ -32,7 +32,7 @@ final class ReportsController {
     /// After the window is on screen: expected sensors, the hero watchdog hook, the crash-file scan, a periodic send, and the consent sheet.
     func start(window: NSWindow?, forceSheet: Bool) {
         self.window = window
-        HeroWatchdog.onRecovery = { [weak self] in Task { @MainActor in self?.record(.watchdog) } }
+        HeroWatchdog.onRecovery = { [weak self] _, _ in Task { @MainActor in self?.record(.watchdog) } }
         let force = Diagnostics.enabled && ProcessInfo.processInfo.environment["SPELL_SHOW_CRASH_PROMPT"] == "1"
         Task.detached(priority: .utility) { [engine] in
             let expected = SensorWatch.expected(from: Capabilities.current())
