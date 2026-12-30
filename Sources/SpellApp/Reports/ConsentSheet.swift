@@ -33,7 +33,7 @@ final class ConsentSheet: NSObject {
     private let example: @MainActor () async -> String
     private let stack = NSStackView()
     private var exampleView: NSScrollView?
-    private let exampleButton = NSButton()
+    private let exampleButton = UpdateSheetKit.linkButton("See an example")
     private var answerButtons: [NSButton] = []
 
     static let title = "Share anonymous usage statistics and problem reports?"
@@ -48,7 +48,7 @@ final class ConsentSheet: NSObject {
     static let dontShareTitle = "Don\u{2019}t share"
 
     static func present(on window: NSWindow, controller: ReportsController) {
-        let s = ConsentSheet(parent: window, onAnswer: { controller.choose(share: $0) }, onUpdates: { Updater.shared.setConsent($0) }, example: {
+        let s = ConsentSheet(parent: window, onAnswer: { controller.choose(share: $0) }, onUpdates: { Updater.shared.setConsent($0, checkAfter: 60) }, example: {
             let usage = TelemetryController.shared.engine.exampleJSON()
             let report = await controller.engine.exampleReport().json()
             return "// Usage statistics (one request)\n" + usage + "\n\n// Problem report (only if something fails)\n" + report
@@ -82,6 +82,15 @@ final class ConsentSheet: NSObject {
             t.preferredMaxLayoutWidth = 436
             stack.addArrangedSubview(t)
         }
+        // "See an example" belongs to the statistics question above; the update choice is its own block below a rule.
+        exampleButton.target = self; exampleButton.action = #selector(toggleExample)
+        stack.addArrangedSubview(exampleButton)
+        let rule = NSBox(); rule.boxType = .separator
+        stack.addArrangedSubview(rule)
+        rule.widthAnchor.constraint(equalToConstant: 436).isActive = true
+        let heading = NSTextField(labelWithString: UpdateCopy.consentHeading)
+        heading.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        stack.addArrangedSubview(heading)
         let upd = NSTextField(wrappingLabelWithString: UpdateCopy.consentLine)
         upd.font = NSFont.systemFont(ofSize: 12.5)
         upd.preferredMaxLayoutWidth = 436
@@ -89,12 +98,8 @@ final class ConsentSheet: NSObject {
         updatesBox.state = .on
         updatesBox.setAccessibilityLabel(UpdateCopy.consentCheckbox)
         stack.addArrangedSubview(updatesBox)
-        exampleButton.title = "See an example"
-        exampleButton.bezelStyle = .inline
-        exampleButton.target = self; exampleButton.action = #selector(toggleExample)
-        stack.addArrangedSubview(exampleButton)
         let send = NSButton(title: Self.shareTitle, target: self, action: #selector(sendAuto))
-        send.keyEquivalent = "\r"
+        UpdateSheetKit.makeDefault(send)
         let no = NSButton(title: Self.dontShareTitle, target: self, action: #selector(dontSend))
         no.keyEquivalent = "\u{1b}"
         answerButtons = [send, no]
@@ -119,9 +124,9 @@ final class ConsentSheet: NSObject {
 
     @objc private func toggleExample() {
         if let e = exampleView {
-            e.removeFromSuperview(); exampleView = nil; exampleButton.title = "See an example"
+            e.removeFromSuperview(); exampleView = nil; exampleButton.setLinkTitle("See an example")
         } else {
-            exampleButton.title = "Hide example"
+            exampleButton.setLinkTitle("Hide example")
             Task { @MainActor in
                 let json = await example()
                 let v = makeJSONView(json, height: 260)
@@ -134,6 +139,9 @@ final class ConsentSheet: NSObject {
         stack.superview?.layoutSubtreeIfNeeded()
         panel.setContentSize(stack.superview!.fittingSize)
     }
+
+    /// For tests: the stack that holds the sheet's content.
+    var panelContentStack: NSStackView? { stack }
 
     /// For tests: the answer buttons in order (Don't share, Share anonymously) and which one answers on Return.
     var answerButtonInfo: [(title: String, isDefault: Bool, enabled: Bool)] { answerButtons.reversed().map { ($0.title, $0.keyEquivalent == "\r", $0.isEnabled) } }

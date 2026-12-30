@@ -31,7 +31,7 @@ Spell can look for a newer version of itself. This is **not** usage statistics: 
 - **How often:** once a day, and a few seconds after you open Spell. The first check never happens before you have answered.
 - **Never sent:** the install ID, the system profile, anything about what runs on your Mac.
 - **Turn it off:** the box on the first-launch question ("Check for updates automatically", ticked by default and separate from the two statistics answers, so *Don't share* does not turn it off), or Settings › General › Updates, or Settings › Privacy. Users of an earlier version are asked once by a card in the sidebar and no check is made until they answer. **Check for Updates…** in the Spell menu asks once, whatever the switch says.
-- **Homebrew installs:** Spell only reads the same file and tells you to run `brew upgrade --cask spell`; it never installs an update itself.
+- **Homebrew installs:** Spell only reads the same file and tells you to run `brew upgrade --cask bentzi259/tap/spell`; it never installs an update itself.
 
 ## Usage statistics
 

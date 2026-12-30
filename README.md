@@ -46,7 +46,7 @@ With [Homebrew](https://brew.sh):
 brew install --cask bentzi259/tap/spell
 ```
 
-Spell checks GitHub once a day for a newer version (no install ID is sent; turn it off in Settings › General) and asks before it installs anything; a Homebrew install is told to run `brew upgrade --cask spell` instead.
+Spell checks GitHub once a day for a newer version (no install ID is sent; turn it off in Settings › General) and asks before it installs anything; a Homebrew install is told to run `brew upgrade --cask bentzi259/tap/spell` instead.
 
 Prefer the Terminal without Homebrew? Download the `.zip` from the same release and, from a clone of this repo, run:
 

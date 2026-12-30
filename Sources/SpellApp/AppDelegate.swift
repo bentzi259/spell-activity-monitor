@@ -22,6 +22,7 @@ func makePrivilegedSource() -> (any PrivilegedSource)? {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
     private var shell: ShellController?
+    private var liveCheck: UpdateLiveCheck?
     private var sampler: Sampler?
     private var loop: Task<Void, Never>?
     private let env = ProcessInfo.processInfo.environment
@@ -131,11 +132,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { LegacyLucidOffer.showAfterConsent(on: shell.window) }
         // In-app updates: the first check runs 10 s after launch and only with consent; never in diagnostics or test-hook runs, and a
         // Homebrew install is only told, never updated by the app. The sidebar pill, the sheets and the quiet rules are in Update/.
-        let quietRun = testHooks || env["SPELL_FRONT"] != nil || env["SPELL_SNAP_DIR"] != nil
-        Updater.shared.configure(diagnostics: Diagnostics.enabled, testHooks: quietRun)
+        // SPELL_UPDATE_LIVE=1 (diagnostics): the real update flow runs in a test copy (see UpdateLiveCheck.swift).
+        let live = Diagnostics.enabled && env["SPELL_UPDATE_LIVE"] == "1"
+        let quietRun = !live && (testHooks || env["SPELL_FRONT"] != nil || env["SPELL_SNAP_DIR"] != nil)
+        Updater.shared.configure(diagnostics: Diagnostics.enabled && !live, testHooks: quietRun)
         Updater.shared.scheduleLaunchChecks()
         UpdateCoordinator.shared.helperHealth = { [weak self] in self?.shell?.helperHealth ?? .unknown }
-        UpdateCoordinator.shared.start(window: shell.window, banner: shell.updateBanner, quietRun: Diagnostics.enabled || quietRun)
+        UpdateCoordinator.shared.start(window: shell.window, banner: shell.updateBanner, quietRun: (Diagnostics.enabled && !live) || quietRun, keyOverride: live)
+        if live { let c = UpdateLiveCheck(logPath: env["SPELL_UPDATE_LOG"], banner: shell.updateBanner, main: shell.window); liveCheck = c; c.start() }
         if Diagnostics.enabled, let ui = env["SPELL_UPDATE_UI"], !ui.isEmpty {   // test hook: force one update UI state (pill, critical, brew, whatsnew, notice, card)
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { UpdateCoordinator.shared.applyHook(ui) }
         }
@@ -236,6 +240,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         // SPELL_SNAPSHOT_WINDOW=sheet|settings captures the sheet on the main window or the Settings window instead (diagnostics only).
         if let which = env["SPELL_SNAPSHOT_WINDOW"], let target = which == "sheet" ? shell?.window.attachedSheet : which == "settings" ? settingsWindow?.window : nil {
             png = WindowCapture.png(of: target)
+            // A locked screen composites nothing (the capture comes back all transparent): draw the content view instead (no glass).
+            if env["SPELL_SNAPSHOT_METHOD"] == "cache", let v = target.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep); png = rep.representation(using: .png, properties: [:])
+            }
         }
         if png == nil { png = shell?.snapshotPNG() }
         let ok = (try? png?.write(to: URL(fileURLWithPath: path))) != nil
@@ -366,7 +374,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     private var settingsWindow: SettingsWindow?
     @objc private func openSettings(_ sender: Any?) { openSettings(tab: nil) }
-    @objc private func checkForUpdates(_ sender: Any?) { UpdateCoordinator.shared.checkNow() }
+    @objc private func checkForUpdates(_ sender: Any?) { UpdateCoordinator.shared.checkNow(from: NSApp.keyWindow) }
     private func openSettings(tab: SettingsTab?) {
         TelemetryController.shared.settingsOpened()
         if settingsWindow == nil { settingsWindow = SettingsWindow(helperHealth: { [weak self] in self?.shell?.helperHealth ?? .unknown }) }

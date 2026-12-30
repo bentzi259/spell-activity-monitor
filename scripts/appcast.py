@@ -6,7 +6,7 @@
 
 The item for --version replaces an older item with the same version; every other item is kept. Items are listed newest
 build first. The description is the CHANGELOG section of that version as simple HTML (headings, lists, **bold**, `code`,
-links; everything else is escaped). A pre-release (the CHANGELOG heading says "(beta)", or --prerelease) gets
+links; everything else is escaped). A pre-release (a version with -alpha/-beta/-rc, or --prerelease) gets
 <sparkle:channel>beta</sparkle:channel>, which only updaters that allow the beta channel will offer.
 """
 import argparse, re, sys, xml.etree.ElementTree as ET
@@ -139,7 +139,9 @@ def main(argv=None):
     body, heading = changelog_section(open(a.changelog, encoding="utf-8").read(), a.version)
     if body is None:
         sys.exit(f"appcast: no '## [{a.version}]' section in {a.changelog}")
-    prerelease = a.prerelease if a.prerelease is not None else bool(re.search(r"\(beta\)|-(alpha|beta|rc)", heading, re.I))
+    # Only a version like 0.12.0-beta.1, or --prerelease, is on the beta channel. "(beta)" in the heading is just the project's maturity label:
+    # those releases are on the default channel, so every user sees them without switching "Include beta versions" on.
+    prerelease = a.prerelease if a.prerelease is not None else bool(re.search(r"-(alpha|beta|rc)", a.version, re.I))
 
     if a.existing:
         tree = ET.parse(a.existing)

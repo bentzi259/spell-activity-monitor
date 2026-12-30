@@ -138,16 +138,16 @@ private let changelog = """
 
     @Test func channelFollowsThePreReleaseMark() throws {
         let d = try setUp(); defer { try? FileManager.default.removeItem(at: d) }
-        #expect(try add(d, "0.10.2", build: 5, sig: "A").0 == 0)             // heading says (beta)
+        #expect(try add(d, "0.10.2", build: 5, sig: "A").0 == 0)             // heading says (beta): a maturity label, still the default channel
         #expect(try add(d, "0.9.0", build: 3, sig: "B").0 == 0)              // no mark: stable
         #expect(try add(d, "0.9.0", build: 3, sig: "B", extra: ["--prerelease"]).0 == 0)
         var items = try parse(d.appendingPathComponent("appcast.xml"))
-        #expect(items.first { $0.short == "0.10.2" }?.channel == "beta")
+        #expect(items.first { $0.short == "0.10.2" }?.channel == nil)
         #expect(items.first { $0.short == "0.9.0" }?.channel == "beta")
         #expect(try add(d, "0.9.0", build: 3, sig: "B", extra: ["--stable"]).0 == 0)
         items = try parse(d.appendingPathComponent("appcast.xml"))
         #expect(items.first { $0.short == "0.9.0" }?.channel == nil)
-        #expect(items.first { $0.short == "0.10.2" }?.channel == "beta")
+        #expect(items.first { $0.short == "0.10.2" }?.channel == nil)
     }
 
     @Test func missingChangelogSectionFails() throws {

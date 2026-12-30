@@ -11,6 +11,8 @@ struct UpdateOffer: Equatable, Sendable {
     var highlights: [String] = []
     var hasFixes = false
     var sizeBytes: UInt64 = 0
+    /// Downloaded (auto-install is on): one click restarts Spell into the new version.
+    var readyToRestart = false
 
     /// A release that only fixes things: no highlights, so no "What's new" sheet (a one-line notice instead).
     var isFixOnly: Bool { highlights.isEmpty }
@@ -24,9 +26,11 @@ enum UpdateCopy {
 
     static let pillTitle = "Update available"
     static let pillTitleCritical = "Important update"
+    static let restartTitle = "Restart to update"
     static func pillAccessibility(version: String, critical: Bool) -> String {
         critical ? "Important update: Spell \(version) is available. Opens update details." : "Spell \(version) is available. Opens update details."
     }
+    static func restartAccessibility(version: String) -> String { "Spell \(version) is downloaded. Restarts Spell to finish updating." }
     static let pillDismissAccessibility = "Remind me later"
     static let pillRotor = "Updates"
 
@@ -39,10 +43,12 @@ enum UpdateCopy {
 
     static func brewTitle(version: String) -> String { "Spell \(version) is out" }
     static let brewBody = "You installed Spell with Homebrew, so Homebrew updates it. Run this in Terminal:"
-    static let brewCommand = "brew upgrade --cask spell"
-    static let copyCommand = "Copy command"
+    static let brewCommand = "brew upgrade --cask bentzi259/tap/spell"
+    static let copyCommand = "Copy"
+    static let copyAndOpen = "Copy and Open Terminal"
     static let copied = "Copied"
     static let remindLater = "Remind Me Later"
+    static let brewLater = "Later"
     static let skipVersion = "Skip This Version"
 
     static let menuCheck = "Check for Updates\u{2026}"
@@ -55,7 +61,6 @@ enum UpdateCopy {
     static let settingsInstallBrewNote = "Homebrew updates Spell."
     static let settingsBeta = "Include beta versions"
     static let checkNow = "Check Now"
-    static func lastChecked(_ s: String) -> String { "Last checked: \(s)" }
 
     static let upToDateTitle = "You\u{2019}re up to date"
     static func upToDateBody(version: String) -> String { "Spell \(version) is the newest version." }
@@ -63,9 +68,10 @@ enum UpdateCopy {
     static let offlineBody = "You seem to be offline. Spell will try again later."
 
     static let consentCheckbox = "Check for updates automatically"
-    static let consentLine = "Update check: once a day Spell asks GitHub if a newer version exists. GitHub sees your IP address and your Spell version, like any download. No install ID. This is separate from the two above, so \u{201C}Don\u{2019}t share\u{201D} does not turn it off."
-    static let cardTitle = "Spell can now check for updates itself"
-    static let cardBody = "Once a day, GitHub sees your IP and version."
+    static let consentHeading = "Updates"
+    static let consentLine = "Spell checks GitHub once a day for a newer version. GitHub sees your IP address and Spell version. No install ID. This is separate from sharing, so \u{201C}Don\u{2019}t share\u{201D} doesn\u{2019}t turn it off."
+    static let cardTitle = "Get updates in Spell"
+    static let cardBody = "Spell checks GitHub once a day. GitHub sees only your IP address and Spell version."
     static let cardOn = "Turn on"
     static let cardNotNow = "Not now"
 }
@@ -78,6 +84,13 @@ func updateLastCheckedText(_ date: Date?, now: Date = Date()) -> String {
     f.unitsStyle = .full
     f.locale = Locale(identifier: "en_US")
     return f.localizedString(for: date, relativeTo: now)
+}
+
+/// The Settings status line under "Updates".
+func updateStatusText(lastChecked: Date?, offerVersion: String?, now: Date = Date()) -> String {
+    if let v = offerVersion { return "Update available \u{00B7} \(v)" }
+    guard let lastChecked else { return "Not checked yet" }
+    return "\u{2713} Up to date \u{00B7} checked \(updateLastCheckedText(lastChecked, now: now))"
 }
 
 // MARK: - release notes
@@ -168,46 +181,67 @@ enum UpdateConsentState: Equatable {
 
 // MARK: - when the pill may show
 
-/// Quiet period: nothing from the update UI while a sheet is on the window, nor for 60 s after the last one went away.
+/// Quiet period: nothing from the update UI while a sheet is on the window, nor for `quietSeconds` after the last one went away.
+/// Fed by the window's willBeginSheet / didEndSheet notifications (no polling); `resync` repairs the count from what is really attached.
 struct UpdateGate: Equatable {
     var quietSeconds: TimeInterval
+    private(set) var openSheets = 0
     private(set) var quietUntil: Date?
     init(quietSeconds: TimeInterval = 60) { self.quietSeconds = quietSeconds }
-    /// Call on every look at the window: `sheetUp` = a sheet or alert is attached.
-    mutating func observe(sheetUp: Bool, now: Date) { if sheetUp { quietUntil = now.addingTimeInterval(quietSeconds) } }
-    func isQuiet(now: Date) -> Bool { quietUntil.map { now >= $0 } ?? true }
+    mutating func sheetBegan() { openSheets += 1 }
+    mutating func sheetEnded(now: Date) { openSheets = max(0, openSheets - 1); quietUntil = now.addingTimeInterval(quietSeconds) }
+    /// `sheetUp` = a sheet or alert is really attached right now (first look at the window, and a safety check on every tick).
+    mutating func resync(sheetUp: Bool, now: Date) {
+        if sheetUp && openSheets == 0 { openSheets = 1 }
+        if !sheetUp && openSheets > 0 { openSheets = 0; quietUntil = now.addingTimeInterval(quietSeconds) }
+    }
+    func isQuiet(now: Date) -> Bool { openSheets == 0 && (quietUntil.map { now >= $0 } ?? true) }
+    /// When the quiet period ends, if it is running out (nil while a sheet is open: its end notification is the wake-up).
+    func wakeTime(now: Date) -> Date? { openSheets == 0 ? quietUntil.flatMap { $0 > now ? $0 : nil } : nil }
 }
 
-/// The sidebar pill: one offer, and when it may be seen. Pure value; the coordinator keeps one and persists `remindAfter` and `skipped`.
+/// The sidebar pill: one offer, and when it may be seen. Pure value; the coordinator keeps one and persists `remindAfter` and `remindVersion`.
+/// "Window is key", "no sheet" and "not busy" decide only when the pill FIRST appears; once shown it stays until Install, Skip, x or Sparkle's window.
 struct UpdatePillLogic: Equatable {
     static let remindInterval: TimeInterval = 24 * 3600
 
     var offer: UpdateOffer?
     var gate = UpdateGate()
-    /// The "x" was pressed (or the update window was closed with Remind Me Later): hidden until the next launch, and not before `remindAfter`.
-    var dismissedThisSession = false
+    /// "x" or Remind Me Later: hidden until this time, with no relaunch needed. A critical offer is held no longer than this either.
     var remindAfter: Date?
     /// The version "remind me later" was pressed for: a different, newer version is worth a new look at once.
     var remindVersion: String?
     var skippedVersion: String?
     /// Sparkle's own update window is open: the pill would say the same thing twice.
     var updateWindowOpen = false
+    private(set) var shown = false
+
+    mutating func markShown() { shown = true }
 
     /// A new offer. A skipped version is ignored (a critical one never is); a different version than before clears an old "remind me later".
     mutating func receive(_ new: UpdateOffer) {
         if let s = skippedVersion, s == new.version, !new.critical { return }
-        if let r = remindVersion, r != new.version { dismissedThisSession = false; remindAfter = nil; remindVersion = nil }
+        if let r = remindVersion, r != new.version { remindAfter = nil; remindVersion = nil }
+        if offer?.version != new.version { shown = false }
         offer = new
     }
-    mutating func dismiss(now: Date) { dismissedThisSession = true; remindAfter = now.addingTimeInterval(Self.remindInterval); remindVersion = offer?.version }
-    mutating func skip() { if let o = offer, !o.critical { skippedVersion = o.version; offer = nil } }
-    mutating func clear() { offer = nil }
+    mutating func dismiss(now: Date) { remindAfter = now.addingTimeInterval(Self.remindInterval); remindVersion = offer?.version; shown = false }
+    mutating func skip() { if let o = offer, !o.critical { skippedVersion = o.version; offer = nil; shown = false } }
+    mutating func clear() { offer = nil; shown = false }
 
     /// May the pill be on screen now? `windowKey`: the main window is key; `busy`: a speed test (or any long job) is running.
     func isVisible(now: Date, windowKey: Bool, busy: Bool) -> Bool {
-        guard offer != nil, windowKey, !busy, !updateWindowOpen, gate.isQuiet(now: now), !dismissedThisSession else { return false }
+        guard offer != nil, !updateWindowOpen else { return false }
         if let r = remindAfter, now < r { return false }
-        return true
+        if shown { return true }
+        return windowKey && !busy && gate.isQuiet(now: now)
+    }
+
+    /// The next moment a time-based block ends (remind or quiet period), so the coordinator can wake once instead of polling.
+    func wakeTime(now: Date) -> Date? {
+        guard offer != nil else { return nil }
+        if let r = remindAfter, r > now { return r }
+        return gate.wakeTime(now: now)
     }
 }
 
@@ -232,6 +266,9 @@ enum WhatsNewPolicy {
 
     /// The Metal shimmer plays once only when the effective motion is Full (Reduce Motion and Low Power already turned it down).
     static func shimmers(effective: String) -> Bool { effective == "full" }
+    /// The bullets fade in one after the other unless motion is Still (which Reduce Motion forces).
+    static func fadesBullets(effective: String) -> Bool { effective != "still" }
+    static let bulletStagger: TimeInterval = 0.04
 }
 
 // MARK: - Homebrew: read the feed ourselves, never install

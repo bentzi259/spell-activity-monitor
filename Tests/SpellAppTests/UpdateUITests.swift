@@ -32,21 +32,51 @@ private let feedXML = """
 
     @Test func neverOverASheetAndWaitsSixtySecondsAfterIt() {
         var l = UpdatePillLogic(); l.receive(offer)
-        l.gate.observe(sheetUp: true, now: t0)                       // the first-launch box or the Lucid offer
+        l.gate.sheetBegan()                                          // the first-launch box or the Lucid offer
         #expect(!l.isVisible(now: t0, windowKey: true, busy: false))
-        l.gate.observe(sheetUp: true, now: t0 + 30)                  // still up: the 60 s restart
-        #expect(!l.isVisible(now: t0 + 89, windowKey: true, busy: false))
-        l.gate.observe(sheetUp: false, now: t0 + 31)                 // gone: it does not shorten the wait
+        #expect(!l.isVisible(now: t0 + 500, windowKey: true, busy: false))   // however long it stays up
+        l.gate.sheetEnded(now: t0 + 30)
         #expect(!l.isVisible(now: t0 + 89, windowKey: true, busy: false))
         #expect(l.isVisible(now: t0 + 90, windowKey: true, busy: false))
+        #expect(l.wakeTime(now: t0 + 40) == t0 + 90)                 // one timer for the end of the quiet minute
+        l.gate.sheetBegan()
+        #expect(l.wakeTime(now: t0 + 91) == nil)                     // a sheet is open: its end notification is the wake-up
         #expect(UpdatePillLogic.remindInterval == 24 * 3600 && UpdateGate().quietSeconds == 60)
     }
 
-    @Test func remindMeLaterIsTheLaterOfTwentyFourHoursAndTheNextLaunch() {
+    @Test func gateRepairsItsCountFromTheRealWindow() {
+        var g = UpdateGate()
+        g.resync(sheetUp: true, now: t0)                 // a sheet was there before anyone listened
+        #expect(!g.isQuiet(now: t0 + 1000))
+        g.resync(sheetUp: false, now: t0 + 10)           // it ended without a notification
+        #expect(!g.isQuiet(now: t0 + 20) && g.isQuiet(now: t0 + 70))
+    }
+
+    @Test func oncePillIsShownItStaysThroughFocusSheetsAndBusyWork() {
         var l = UpdatePillLogic(); l.receive(offer)
+        #expect(l.isVisible(now: t0, windowKey: true, busy: false))
+        l.markShown()
+        #expect(l.isVisible(now: t0 + 1, windowKey: false, busy: false))     // the window lost focus: the footer does not jump
+        #expect(l.isVisible(now: t0 + 1, windowKey: true, busy: true))
+        l.gate.sheetBegan()
+        #expect(l.isVisible(now: t0 + 2, windowKey: true, busy: false))      // a sheet opens later: still there
+        l.updateWindowOpen = true
+        #expect(!l.isVisible(now: t0 + 3, windowKey: true, busy: false))     // Sparkle's own window: hidden
+        l.updateWindowOpen = false
+        l.skip(); #expect(!l.isVisible(now: t0 + 4, windowKey: true, busy: false))
+    }
+
+    @Test func remindMeLaterReturnsAfterTwentyFourHoursWithoutARelaunch() {
+        var l = UpdatePillLogic(); l.receive(offer); l.markShown()
         l.dismiss(now: t0)
-        #expect(!l.isVisible(now: t0 + 25 * 3600, windowKey: true, busy: false))   // same session: hidden even after 24 h
-        var next = UpdatePillLogic(); next.remindAfter = l.remindAfter; next.remindVersion = l.remindVersion; next.receive(offer)   // a new launch restores only the date
+        #expect(!l.isVisible(now: t0 + 3600, windowKey: true, busy: false))
+        #expect(l.wakeTime(now: t0 + 3600) == t0 + 24 * 3600)
+        #expect(!l.isVisible(now: t0 + 24 * 3600 - 1, windowKey: true, busy: false))
+        #expect(l.isVisible(now: t0 + 25 * 3600, windowKey: true, busy: false))   // 25 h later, same session
+        var c = offer; c.critical = true
+        var k = UpdatePillLogic(); k.receive(c); k.dismiss(now: t0)
+        #expect(k.isVisible(now: t0 + 24 * 3600, windowKey: true, busy: false))  // a critical offer is never held longer than 24 h
+        var next = UpdatePillLogic(); next.remindAfter = l.remindAfter; next.remindVersion = l.remindVersion; next.receive(offer)   // a new launch restores the date
         #expect(!next.isVisible(now: t0 + 23 * 3600, windowKey: true, busy: false))
         #expect(next.isVisible(now: t0 + 24 * 3600, windowKey: true, busy: false))
     }
@@ -162,7 +192,7 @@ private let feedXML = """
 
     @MainActor @Test func aHomebrewCheckReportsButNeverStartsSparkleOrInstalls() async {
         let d = suite()
-        d.set(true, forKey: Updater.consentKey)
+        d.set(true, forKey: Updater.consentKey); d.set(true, forKey: Updater.betaKey)   // the fixture item is on the beta channel
         let u = Updater(defaults: d, caskroomPaths: ["/x"], exists: { _ in true }, feedFetch: { _ in Data(feedXML.utf8) }, currentBuild: "5")
         u.configure(diagnostics: false, testHooks: false)
         #expect(u.isHomebrew)
@@ -174,7 +204,7 @@ private let feedXML = """
         #expect(await same.checkHomebrew() == .upToDate)
         let down = Updater(defaults: d, caskroomPaths: ["/x"], exists: { _ in true }, feedFetch: { _ in throw URLError(.notConnectedToInternet) }, currentBuild: "5")
         #expect(await down.checkHomebrew() == .failed)
-        #expect(!UpdateCopy.brewCommand.contains(";") && UpdateCopy.brewCommand == "brew upgrade --cask spell")
+        #expect(!UpdateCopy.brewCommand.contains(";") && UpdateCopy.brewCommand == "brew upgrade --cask bentzi259/tap/spell")
     }
 
     @MainActor @Test func theSheetCopiesTheCommandAndCriticalCannotBeSkipped() {
@@ -182,9 +212,9 @@ private let feedXML = """
         var reminded = false
         let s = HomebrewSheet(parent: nil, offer: offer, pasteboard: pb, onRemind: { reminded = true }, onSkip: {})
         s.copyCommand()
-        #expect(pb.string(forType: .string) == "brew upgrade --cask spell" && s.copyButton.title == "Copied")
+        #expect(pb.string(forType: .string) == "brew upgrade --cask bentzi259/tap/spell" && s.copyButton.title == "Copied")
         s.panel.cancelOperation(nil); #expect(reminded)
-        #expect(s.remind.title == "Remind Me Later" && s.skip.title == "Skip This Version")
+        #expect(s.remind.title == "Later" && s.skip.title == "Skip This Version" && s.copyOpen.title == "Copy and Open Terminal")
         var c = offer; c.critical = true
         #expect(HomebrewSheet(parent: nil, offer: c, pasteboard: pb, onRemind: {}, onSkip: {}).skip.superview == nil)
         #expect(UpdateCopy.brewTitle(version: "0.11.0") == "Spell 0.11.0 is out")
@@ -215,8 +245,8 @@ private let feedXML = """
         b.onCardAnswer = { answers.append($0) }
         b.set(.card, animated: false)
         b.testing.turnOn.performClick(nil); b.testing.notNow.performClick(nil)
-        #expect(answers == [true, false] && b.testing.title == "Spell can now check for updates itself")
-        #expect(UpdateCopy.cardBody == "Once a day, GitHub sees your IP and version.")
+        #expect(answers == [true, false] && b.testing.title == "Get updates in Spell" && b.testing.turnOn.keyEquivalent == "\r" && b.testing.notNow.keyEquivalent == "")
+        #expect(UpdateCopy.cardBody == "Spell checks GitHub once a day. GitHub sees only your IP address and Spell version.")
     }
     @Test func settingsSectionMirrorsTheUpdater() {
         let d = suite()
@@ -224,8 +254,12 @@ private let feedXML = """
         let s = UpdatesSettingsSection(updater: u)
         s.refresh()
         #expect(s.auto.state == .off && !s.install.isEnabled && s.install.state == .off)      // greyed without automatic checks
-        #expect(s.beta.state == .on)                                                           // every release is a beta for now
-        #expect(s.lastChecked.stringValue == "Last checked: never" && s.checkNow.title == "Check Now")
+        #expect(s.beta.state == .off && s.beta.isHidden)                                       // no beta on offer: the row is hidden
+        #expect(s.status.stringValue == "Not checked yet" && s.checkNow.title == "Check Now")
+        u.noteBetaItems([(channel: "beta", build: "99")]); s.refresh()
+        #expect(!s.beta.isHidden)                                                              // a newer beta item exists: the row appears
+        u.recordCheck(now: Date()); s.refresh()
+        #expect(s.status.stringValue.hasPrefix("\u{2713} Up to date \u{00B7} checked "))
         u.configure(diagnostics: true, testHooks: false)
         u.setConsent(true); s.refresh()
         #expect(s.auto.state == .on && s.install.isEnabled && s.install.state == .off)         // auto-install stays off by default
@@ -233,6 +267,11 @@ private let feedXML = """
         let sb = UpdatesSettingsSection(updater: brew); sb.refresh()
         #expect(!sb.install.isEnabled && sb.installNote.stringValue == "Homebrew updates Spell.")
         #expect(updateLastCheckedText(t0 - 7200, now: t0) == "2 hours ago" && updateLastCheckedText(nil) == "never")
+        #expect(updateStatusText(lastChecked: t0 - 7200, offerVersion: nil, now: t0) == "\u{2713} Up to date \u{00B7} checked 2 hours ago")
+        #expect(updateStatusText(lastChecked: nil, offerVersion: nil, now: t0) == "Not checked yet")
+        #expect(updateStatusText(lastChecked: t0, offerVersion: "0.11.0", now: t0) == "Update available \u{00B7} 0.11.0")
+        #expect(UpdatesSettingsSection.versionText(info: ["CFBundleShortVersionString": "0.10.2", "CFBundleVersion": "5"]) == "Spell 0.10.2 (5)")
+        #expect(UpdatesSettingsSection.versionText(info: [:]) == nil && UpdatesSettingsSection.versionText(info: nil) == nil)   // never "Spell ? (build ?)"
     }
 }
 
@@ -267,5 +306,89 @@ private let feedXML = """
         let d = try Data(contentsOf: root.appendingPathComponent("Resources/Info.plist"))
         let info = try #require(try PropertyListSerialization.propertyList(from: d, format: nil) as? [String: Any])
         #expect(info["SUAllowsAutomaticUpdates"] as? Bool == true && info["SUEnableAutomaticChecks"] as? Bool == false)
+    }
+}
+
+@MainActor @Suite struct UpdateReviewFixesTests {
+    @Test func betaRowAndChannelDefaults() {
+        #expect(!Updater.betasDefault)
+        let d = suite()
+        #expect(Updater.allowedChannels(defaults: d).isEmpty)
+        d.set(true, forKey: Updater.betaKey)
+        #expect(Updater.allowedChannels(defaults: d) == ["beta"])
+    }
+
+    @Test func restartPillAndNoticeContent() {
+        let b = UpdateBannerView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
+        b.set(.restart(version: "0.11.0"), animated: false)
+        #expect(b.testing.title == "Restart to update" && b.testing.subtitle == "0.11.0")
+        #expect(b.testing.open.accessibilityLabel() == "Spell 0.11.0 is downloaded. Restarts Spell to finish updating.")
+    }
+
+    @Test func linkButtonsLookLikeLinksAndTheDefaultIsAccent() throws {
+        let s = WhatsNewSheet(parent: nil, version: "0.11.0", silent: false, bullets: ["a", "b"], helperChanged: false, shimmer: false, onSeeAll: {})
+        #expect(!s.seeAll.isBordered && s.seeAll.contentTintColor == .linkColor)
+        let font = try #require(s.seeAll.attributedTitle.attribute(.font, at: 0, effectiveRange: nil) as? NSFont)
+        #expect(font.pointSize == 13)
+        #expect(s.gotIt.keyEquivalent == "\r" && s.gotIt.bezelColor == .controlAccentColor && s.panel.defaultButtonCell === s.gotIt.cell)
+        let c = ConsentSheet(parent: nil, onAnswer: { _ in }, example: { "{}" })
+        _ = c   // the example link is built by the same helper
+        #expect(UpdateSheetKit.linkButton("See an example").contentTintColor == .linkColor)
+    }
+
+    @Test func whatsNewBulletsFadeOnlyWhenMotionAllows() {
+        #expect(WhatsNewPolicy.fadesBullets(effective: "full") && WhatsNewPolicy.fadesBullets(effective: "calm") && !WhatsNewPolicy.fadesBullets(effective: "still"))
+        #expect(WhatsNewPolicy.bulletStagger == 0.04)
+        let on = WhatsNewSheet(parent: nil, version: "1", silent: false, bullets: ["a", "b", "c"], helperChanged: false, shimmer: false, fadeBullets: true, onSeeAll: {})
+        #expect(on.bulletLabels.map(\.alphaValue) == [0, 0, 0])
+        let off = WhatsNewSheet(parent: nil, version: "1", silent: false, bullets: ["a", "b", "c"], helperChanged: false, shimmer: false, fadeBullets: false, onSeeAll: {})
+        #expect(off.bulletLabels.map(\.alphaValue) == [1, 1, 1])
+    }
+
+    @Test func homebrewBoxIsFullWidthWithAFixedCopyButton() {
+        let pb = NSPasteboard(name: NSPasteboard.Name("spell-test-\(UUID().uuidString)"))
+        var opened = 0
+        let s = HomebrewSheet(parent: nil, offer: offer, pasteboard: pb, openTerminal: { opened += 1 }, onRemind: {}, onSkip: {})
+        #expect(s.box.command.stringValue == "brew upgrade --cask bentzi259/tap/spell")
+        #expect(s.copyButton.title == "Copy" && s.copyButton.bezelColor == .controlAccentColor && s.copyButton.keyEquivalent == "\r")
+        s.panel.contentView?.layoutSubtreeIfNeeded()
+        let w = s.copyButton.frame.width
+        s.copyCommand(); s.panel.contentView?.layoutSubtreeIfNeeded()
+        #expect(s.copyButton.title == "Copied" && s.copyButton.frame.width == w && w == CommandBox.copyWidth)   // "Copied" does not resize it
+        s.copyAndOpen()
+        #expect(opened == 1 && pb.string(forType: .string) == UpdateCopy.brewCommand)
+    }
+
+    @Test func firstLaunchBoxKeepsTheExampleUnderStatisticsAndUpdatesBelowARule() throws {
+        let c = ConsentSheet(parent: nil, onAnswer: { _ in }, example: { "{}" })
+        let stack = try #require(c.panelContentStack)
+        let views = stack.arrangedSubviews
+        let ex = try #require(views.firstIndex { ($0 as? NSButton)?.title == "See an example" })
+        let turnOff = try #require(views.firstIndex { ($0 as? NSTextField)?.stringValue.hasPrefix("Turn each one off") == true })
+        #expect(ex == turnOff + 1)
+        #expect((views[ex + 1] as? NSBox)?.boxType == .separator)
+        let heading = try #require(views[ex + 2] as? NSTextField)
+        #expect(heading.stringValue == "Updates" && heading.font?.pointSize == 13)
+        #expect((views[ex + 3] as? NSTextField)?.stringValue == UpdateCopy.consentLine)
+        #expect(views[ex + 4] === c.updatesBox)
+        #expect(UpdateCopy.consentLine == "Spell checks GitHub once a day for a newer version. GitHub sees your IP address and Spell version. No install ID. This is separate from sharing, so \u{201C}Don\u{2019}t share\u{201D} doesn\u{2019}t turn it off.")
+    }
+
+    @Test func checkNowAnswersOnTheWindowThatAskedAndWaitsForItsSheet() {
+        let a = NSWindow(contentRect: .init(x: 0, y: 0, width: 100, height: 100), styleMask: [.titled], backing: .buffered, defer: false)
+        let sheet = NSWindow(contentRect: .init(x: 0, y: 0, width: 50, height: 50), styleMask: [.titled], backing: .buffered, defer: false)
+        a.isReleasedWhenClosed = false; sheet.isReleasedWhenClosed = false
+        #expect(UpdateCoordinator.hostWindow(a) === a)
+        var ran = 0
+        UpdateCoordinator.whenFree(a) { w in #expect(w === a); ran += 1 }
+        #expect(ran == 1)                                   // no sheet: at once
+        a.beginSheet(sheet) { _ in }
+        var later = 0
+        UpdateCoordinator.whenFree(a) { _ in later += 1 }
+        #expect(later == 0)                                 // waits while the window has a sheet
+        a.endSheet(sheet)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        #expect(later == 1)
+        #expect(UpdateCoordinator.hostWindow(sheet) === sheet)   // a sheet that is not attached is its own host
     }
 }

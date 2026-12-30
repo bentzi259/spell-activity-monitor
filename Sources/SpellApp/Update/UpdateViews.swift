@@ -6,6 +6,8 @@ import SpellDesign
 
 enum UpdateBannerContent: Equatable {
     case pill(version: String, critical: Bool)
+    /// Auto-install finished downloading: one click restarts into the new version.
+    case restart(version: String)
     case card
     case notice(String)
 }
@@ -57,7 +59,8 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         dismissButton.target = self; dismissButton.action = #selector(dismiss)
         dismissButton.setAccessibilityLabel(UpdateCopy.pillDismissAccessibility)
         dismissButton.toolTip = UpdateCopy.pillDismissAccessibility
-        turnOn.bezelStyle = .rounded; turnOn.controlSize = .small; turnOn.keyEquivalent = ""
+        turnOn.bezelStyle = .rounded; turnOn.controlSize = .small
+        UpdateSheetKit.makeDefault(turnOn)
         notNow.bezelStyle = .rounded; notNow.controlSize = .small
         turnOn.target = self; turnOn.action = #selector(cardYes)
         notNow.target = self; notNow.action = #selector(cardNo)
@@ -103,12 +106,20 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             subtitle.stringValue = v
             openButton.setAccessibilityLabel(UpdateCopy.pillAccessibility(version: v, critical: critical))
             openButton.toolTip = UpdateCopy.pillAccessibility(version: v, critical: critical)
+        case .restart(let v):
+            isCard = false
+            tint = .systemGreen
+            icon.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
+            title.stringValue = UpdateCopy.restartTitle
+            subtitle.stringValue = v
+            openButton.setAccessibilityLabel(UpdateCopy.restartAccessibility(version: v))
+            openButton.toolTip = UpdateCopy.restartAccessibility(version: v)
         case .card:
             isCard = true
             tint = .controlAccentColor
             icon.image = NSImage(systemSymbolName: "arrow.triangle.2.circlepath.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
             title.stringValue = UpdateCopy.cardTitle
-            title.lineBreakMode = .byWordWrapping
+            title.lineBreakMode = .byTruncatingTail
             subtitle.stringValue = ""
         case .notice(let t):
             isCard = false
@@ -124,7 +135,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             plate.layer?.borderColor = tint.withAlphaComponent(0.35).cgColor
         }
         cardBody.isHidden = !isCard; turnOn.isHidden = !isCard; notNow.isHidden = !isCard
-        let isPill: Bool = { if case .pill = c { return true } else { return false } }()
+        let isPill: Bool = { switch c { case .pill, .restart: return true; default: return false } }()
         dismissButton.isHidden = !isPill
         openButton.isHidden = isCard
         openButton.isEnabled = isPill
@@ -136,13 +147,12 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
     func fittingHeight(width: CGFloat) -> CGFloat {
         guard let c = content, !isHidden else { return 0 }
         switch c {
-        case .pill: return 8 + 44 + 4
+        case .pill, .restart: return 8 + 44 + 4
         case .notice: return 8 + 34 + 4
         case .card:
-            let bw = max(60, width - 24 - 20)
+            let bw = max(60, width - 24 - 46)
             let bh = ceil(cardBody.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: bw, height: 1000)).height ?? 30)
-            let th = ceil(title.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: bw - 26, height: 1000)).height ?? 16)
-            return 8 + 10 + max(th, 20) + 4 + bh + 8 + 22 + 10 + 4
+            return 8 + 10 + 20 + 2 + bh + 8 + 22 + 10 + 4
         }
     }
 
@@ -154,7 +164,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         plate.frame = NSRect(x: 12, y: 8, width: max(0, w - 24), height: max(0, h - 12))
         let pw = plate.bounds.width, ph = plate.bounds.height
         switch c {
-        case .pill:
+        case .pill, .restart:
             icon.frame = NSRect(x: 10, y: (ph - 22) / 2, width: 22, height: 22)
             title.frame = NSRect(x: 38, y: ph / 2 - 16, width: max(0, pw - 38 - 28), height: 16)
             subtitle.frame = NSRect(x: 38, y: ph / 2 + 1, width: max(0, pw - 38 - 28), height: 15)
@@ -164,16 +174,16 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             icon.frame = NSRect(x: 10, y: (ph - 20) / 2, width: 20, height: 20)
             title.frame = NSRect(x: 36, y: (ph - 16) / 2, width: max(0, pw - 44), height: 16)
         case .card:
-            let bw = max(60, pw - 20)
-            let th = max(20, ceil(title.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: bw - 26, height: 1000)).height ?? 16))
+            // Title, body and buttons share the title's leading edge (x = 36).
+            let bw = max(60, pw - 46)
             icon.frame = NSRect(x: 10, y: 10, width: 20, height: 20)
-            title.frame = NSRect(x: 36, y: 10, width: max(0, pw - 46), height: th)
+            title.frame = NSRect(x: 36, y: 12, width: bw, height: 16)
             let bh = ceil(cardBody.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: bw, height: 1000)).height ?? 30)
-            cardBody.frame = NSRect(x: 10, y: 10 + th + 4, width: bw, height: bh)
-            let by = 10 + th + 4 + bh + 8
+            cardBody.frame = NSRect(x: 36, y: 12 + 16 + 2, width: bw, height: bh)
+            let by = 12 + 16 + 2 + bh + 8
             turnOn.sizeToFit(); notNow.sizeToFit()
-            turnOn.frame = NSRect(x: 10, y: by, width: max(64, turnOn.frame.width), height: 22)
-            notNow.frame = NSRect(x: 10 + turnOn.frame.width + 8, y: by, width: max(64, notNow.frame.width), height: 22)
+            turnOn.frame = NSRect(x: 36, y: by, width: max(64, turnOn.frame.width), height: 22)
+            notNow.frame = NSRect(x: 36 + turnOn.frame.width + 8, y: by, width: max(64, notNow.frame.width), height: 22)
         }
     }
 
@@ -187,6 +197,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         let text: String
         switch c {
         case .pill(_, let critical): text = critical ? UpdateCopy.pillTitleCritical : UpdateCopy.pillTitle
+        case .restart: text = UpdateCopy.restartTitle
         case .card: text = UpdateCopy.cardTitle
         case .notice(let t): text = t
         }
@@ -199,6 +210,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
     func rotor(_ rotor: NSAccessibilityCustomRotor, resultFor searchParameters: NSAccessibilityCustomRotor.SearchParameters) -> NSAccessibilityCustomRotor.ItemResult? {
         guard let c = content, !isHidden else { return nil }
         if case .card = c { return NSAccessibilityCustomRotor.ItemResult(targetElement: turnOn) }
+        if case .notice = c { return nil }
         return NSAccessibilityCustomRotor.ItemResult(targetElement: openButton)
     }
 
@@ -210,6 +222,14 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
 
 // MARK: - sheets
 
+final class LinkButton: NSButton {
+    func setLinkTitle(_ t: String) {
+        title = t
+        attributedTitle = NSAttributedString(string: t, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.linkColor])
+    }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+}
+
 /// A sheet panel whose Escape key closes it.
 @MainActor
 final class UpdateSheetPanel: NSPanel {
@@ -220,6 +240,22 @@ final class UpdateSheetPanel: NSPanel {
 @MainActor
 enum UpdateSheetKit {
     static let width: CGFloat = 440
+
+    /// A button that reads as a link: no bezel, link colour, 13 pt, pointing hand.
+    static func linkButton(_ title: String) -> LinkButton {
+        let b = LinkButton(title: title, target: nil, action: nil)
+        b.isBordered = false
+        b.attributedTitle = NSAttributedString(string: title, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.linkColor])
+        b.contentTintColor = .linkColor
+        b.setAccessibilityLabel(title)
+        return b
+    }
+
+    /// The accent-coloured default button (Return), blue also while the window is not key.
+    static func makeDefault(_ b: NSButton) {
+        b.keyEquivalent = "\r"
+        b.bezelColor = .controlAccentColor
+    }
 
     static func label(_ text: String, font: NSFont, color: NSColor = .labelColor, align: NSTextAlignment = .natural) -> NSTextField {
         let t = NSTextField(wrappingLabelWithString: text)
@@ -259,12 +295,16 @@ final class WhatsNewSheet: NSObject {
     private let onSeeAll: () -> Void
     let hero = NSImageView()
     let gotIt = NSButton(title: UpdateCopy.gotIt, target: nil, action: nil)
-    let seeAll = NSButton(title: UpdateCopy.seeAllChanges, target: nil, action: nil)
+    let seeAll = UpdateSheetKit.linkButton(UpdateCopy.seeAllChanges)
     private(set) var bulletTexts: [String] = []
+    private(set) var bulletLabels: [NSTextField] = []
+    private let fade: Bool
 
-    init(parent: NSWindow?, version: String, silent: Bool, bullets: [String], helperChanged: Bool, shimmer: Bool, onSeeAll: @escaping () -> Void) {
+    /// `shimmer`: the sparkles play once (effective motion Full). `fadeBullets`: the bullets appear 40 ms apart (not under Reduce Motion or Still).
+    init(parent: NSWindow?, version: String, silent: Bool, bullets: [String], helperChanged: Bool, shimmer: Bool, fadeBullets: Bool = false, onSeeAll: @escaping () -> Void) {
         self.parent = parent
         self.onSeeAll = onSeeAll
+        self.fade = fadeBullets
         let stack = NSStackView()
         stack.alignment = .leading
         stack.spacing = 10
@@ -283,6 +323,9 @@ final class WhatsNewSheet: NSObject {
         for b in bulletTexts {
             let l = UpdateSheetKit.label("\u{2022}  " + b, font: .systemFont(ofSize: 13))
             l.setAccessibilityLabel(b)
+            l.wantsLayer = true
+            if fadeBullets { l.alphaValue = 0 }
+            bulletLabels.append(l)
             stack.addArrangedSubview(l)
         }
         if helperChanged {
@@ -290,9 +333,7 @@ final class WhatsNewSheet: NSObject {
             stack.setCustomSpacing(14, after: stack.arrangedSubviews.last!)
             stack.addArrangedSubview(l)
         }
-        seeAll.bezelStyle = .inline
-        seeAll.setAccessibilityLabel(UpdateCopy.seeAllChanges)
-        gotIt.keyEquivalent = "\r"
+        UpdateSheetKit.makeDefault(gotIt)
         gotIt.setAccessibilityLabel(UpdateCopy.gotIt)
         let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         let row = NSStackView(views: [seeAll, spacer, gotIt])
@@ -318,16 +359,68 @@ final class WhatsNewSheet: NSObject {
         layer.add(g, forKey: "shimmer")
     }
 
+    /// Bullet i appears at i x 40 ms (a 0.2 s fade). Nothing is animated when `fadeBullets` was false.
+    func playBulletFade() {
+        guard fade else { return }
+        for (i, l) in bulletLabels.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + WhatsNewPolicy.bulletStagger * Double(i)) {
+                MainActor.assumeIsolated { NSAnimationContext.runAnimationGroup { $0.duration = 0.2; l.animator().alphaValue = 1 } }
+            }
+        }
+    }
+
     func present() {
         guard let parent else { return }
         Self.current = self
         parent.beginSheet(panel) { _ in Self.current = nil }
+        playBulletFade()
     }
     @objc private func seeAllPressed() { onSeeAll() }
     @objc func close() { parent?.endSheet(panel); panel.orderOut(nil) }
 }
 
-/// The Homebrew install's update sheet: the command, a Copy button, Remind Me Later and Skip This Version. Nothing is installed from here.
+/// The command in a bordered, full-width box with the Copy button at its right edge.
+@MainActor
+final class CommandBox: NSView {
+    let command = NSTextField(labelWithString: UpdateCopy.brewCommand)
+    let copy: NSButton
+    static let copyWidth: CGFloat = 72   // fixed, so "Copied" does not resize it
+
+    init(copy: NSButton) {
+        self.copy = copy
+        super.init(frame: .zero)
+        wantsLayer = true
+        layer?.cornerRadius = 6
+        layer?.borderWidth = 1
+        command.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        command.isSelectable = true
+        command.lineBreakMode = .byTruncatingMiddle
+        command.setAccessibilityLabel("Command: " + UpdateCopy.brewCommand)
+        command.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        command.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for v in [command, copy] as [NSView] { v.translatesAutoresizingMaskIntoConstraints = false; addSubview(v) }
+        NSLayoutConstraint.activate([
+            command.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            command.centerYAnchor.constraint(equalTo: centerYAnchor),
+            copy.leadingAnchor.constraint(greaterThanOrEqualTo: command.trailingAnchor, constant: 8),
+            copy.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            copy.centerYAnchor.constraint(equalTo: centerYAnchor),
+            copy.widthAnchor.constraint(equalToConstant: Self.copyWidth),
+            heightAnchor.constraint(equalToConstant: 44),
+        ])
+        restyle()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    private func restyle() {
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
+            layer?.borderColor = NSColor.separatorColor.cgColor
+        }
+    }
+    override func viewDidChangeEffectiveAppearance() { restyle() }
+}
+
+/// The Homebrew install's update sheet: the command, Copy, Copy and Open Terminal, Later and Skip This Version. Nothing is installed from here.
 @MainActor
 final class HomebrewSheet: NSObject {
     private static var current: HomebrewSheet?
@@ -336,48 +429,51 @@ final class HomebrewSheet: NSObject {
     private let onRemind: () -> Void
     private let onSkip: () -> Void
     private let pasteboard: NSPasteboard
+    private let openTerminal: @MainActor () -> Void
     let copyButton = NSButton(title: UpdateCopy.copyCommand, target: nil, action: nil)
-    let remind = NSButton(title: UpdateCopy.remindLater, target: nil, action: nil)
+    let copyOpen = NSButton(title: UpdateCopy.copyAndOpen, target: nil, action: nil)
+    let remind = NSButton(title: UpdateCopy.brewLater, target: nil, action: nil)
     let skip = NSButton(title: UpdateCopy.skipVersion, target: nil, action: nil)
+    let box: CommandBox
     private var resetCopy: DispatchWorkItem?
 
-    init(parent: NSWindow?, offer: UpdateOffer, pasteboard: NSPasteboard = .general, onRemind: @escaping () -> Void, onSkip: @escaping () -> Void) {
-        self.parent = parent; self.onRemind = onRemind; self.onSkip = onSkip; self.pasteboard = pasteboard
+    init(parent: NSWindow?, offer: UpdateOffer, pasteboard: NSPasteboard = .general, openTerminal: @escaping @MainActor () -> Void = HomebrewSheet.openTerminalApp,
+         onRemind: @escaping () -> Void, onSkip: @escaping () -> Void) {
+        self.parent = parent; self.onRemind = onRemind; self.onSkip = onSkip; self.pasteboard = pasteboard; self.openTerminal = openTerminal
         let stack = NSStackView()
         stack.alignment = .leading
         stack.spacing = 10
-        let title = UpdateSheetKit.label(UpdateCopy.brewTitle(version: offer.version), font: .systemFont(ofSize: 15, weight: .semibold))
-        stack.addArrangedSubview(title)
+        stack.addArrangedSubview(UpdateSheetKit.label(UpdateCopy.brewTitle(version: offer.version), font: .systemFont(ofSize: 15, weight: .semibold)))
         stack.addArrangedSubview(UpdateSheetKit.label(UpdateCopy.brewBody, font: .systemFont(ofSize: 13)))
-        let cmd = NSTextField(labelWithString: UpdateCopy.brewCommand)
-        cmd.font = .monospacedSystemFont(ofSize: 13, weight: .regular)
-        cmd.isSelectable = true
-        cmd.setAccessibilityLabel("Command: " + UpdateCopy.brewCommand)
-        cmd.wantsLayer = true
-        cmd.layer?.cornerRadius = 6
-        cmd.layer?.backgroundColor = NSColor.quaternaryLabelColor.cgColor
-        let box = NSStackView(views: [cmd, copyButton])
-        box.spacing = 10; box.alignment = .centerY
-        stack.addArrangedSubview(box)
         copyButton.bezelStyle = .rounded
-        copyButton.keyEquivalent = "\r"
-        copyButton.setAccessibilityLabel(UpdateCopy.copyCommand)
+        UpdateSheetKit.makeDefault(copyButton)
+        copyButton.setAccessibilityLabel("Copy command")
+        box = CommandBox(copy: copyButton)
+        stack.addArrangedSubview(box)
+        box.widthAnchor.constraint(equalToConstant: UpdateSheetKit.width - 44).isActive = true
         remind.setAccessibilityLabel(UpdateCopy.remindLater)
         skip.setAccessibilityLabel(UpdateCopy.skipVersion)
+        copyOpen.setAccessibilityLabel(UpdateCopy.copyAndOpen)
         let spacer = NSView(); spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
         // A critical update cannot be skipped (Sparkle's rule too).
-        let row = NSStackView(views: offer.critical ? [spacer, remind] : [skip, spacer, remind])
+        let row = NSStackView(views: (offer.critical ? [] : [skip]) + [spacer, remind, copyOpen])
         row.spacing = 10
-        stack.setCustomSpacing(18, after: box)
+        stack.setCustomSpacing(16, after: box)
         stack.addArrangedSubview(row)
         row.widthAnchor.constraint(equalToConstant: UpdateSheetKit.width - 44).isActive = true
         panel = UpdateSheetKit.panel(stack, label: UpdateCopy.brewTitle(version: offer.version))
         super.init()
         copyButton.target = self; copyButton.action = #selector(copyCommand)
+        copyOpen.target = self; copyOpen.action = #selector(copyAndOpen)
         remind.target = self; remind.action = #selector(remindPressed)
         skip.target = self; skip.action = #selector(skipPressed)
         panel.onCancel = { [weak self] in self?.remindPressed() }
         panel.defaultButtonCell = copyButton.cell as? NSButtonCell
+    }
+
+    static func openTerminalApp() {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal") else { return }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func present() {
@@ -398,6 +494,7 @@ final class HomebrewSheet: NSObject {
         resetCopy = w
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: w)
     }
+    @objc func copyAndOpen() { copyCommand(); openTerminal() }
     @objc private func remindPressed() { close(); onRemind() }
     @objc private func skipPressed() { close(); onSkip() }
     private func close() { resetCopy?.cancel(); parent?.endSheet(panel); panel.orderOut(nil) }

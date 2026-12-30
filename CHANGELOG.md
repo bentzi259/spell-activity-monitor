@@ -9,7 +9,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Updates from inside Spell.** A small "Update available" pill appears in the sidebar (amber and "Important update" for a critical one); it never opens a window or a sheet by itself. Click it for Sparkle's standard window: Install and Relaunch, Remind Me Later, Skip This Version. The first check runs 10 seconds after launch, then daily, and never while a sheet is open or within a minute after one. After an update a small "What's new" sheet shows the highlights once (a release with only fixes gets a one-line "Updated to" notice instead).
 - Settings › General › **Updates**: check automatically, download and install automatically (off by default), include beta versions, Check Now with the last-checked time, and the version. The automatic-check switch is also in Settings › Privacy, and **Check for Updates…** is in the Spell menu.
 - The first-launch question has a separate, ticked-by-default "Check for updates automatically" box (no install ID is sent; see docs/PRIVACY.md). Existing users get a one-time card in the sidebar and no check is made until they answer.
-- A Homebrew install only checks and shows `brew upgrade --cask spell` with a Copy button; the app never installs it.
+- A Homebrew install only checks and shows `brew upgrade --cask bentzi259/tap/spell` with a Copy button; the app never installs it.
+- The pill stays put once shown (it no longer jumps with window focus), "Remind Me Later" returns after 24 hours without a relaunch, and with automatic install on the pill becomes "Restart to update". Homebrew's sheet has Copy and Copy and Open Terminal.
 - scripts/release.sh refuses to build a version that has no section in this file.
 
 ## [0.10.2] - 2026-12-29 (beta)

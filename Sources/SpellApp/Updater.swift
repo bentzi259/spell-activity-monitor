@@ -15,7 +15,11 @@ import SpellShared
 /// - Updates are trusted by their EdDSA signature (`SUPublicEDKey`); the app itself is ad-hoc signed.
 @MainActor
 final class Updater {
-    static let shared = Updater()
+    /// SPELL_UPDATE_BREW=0|1 (diagnostics only) forces the Homebrew answer: a test copy on a Mac that has the cask installed.
+    static let shared: Updater = {
+        let forced = Diagnostics.enabled ? ProcessInfo.processInfo.environment["SPELL_UPDATE_BREW"] : nil
+        return Updater(exists: forced.map { v in { _ in v == "1" } })
+    }()
 
     /// UserDefaults key: the user said yes (true) or no (false) to automatic update checks. Absent = not asked yet.
     nonisolated static let consentKey = "updateChecksConsent"
@@ -45,9 +49,10 @@ final class Updater {
         consent && !isHomebrew && !diagnostics && !testHooks
     }
 
-    /// Every release is a beta (pre-release) until a stable one exists, and appcast.py puts such items on the beta channel; with the
-    /// switch off by default nobody would be offered anything. Flip this default when the first stable release ships.
-    nonisolated static let betasDefault = true
+    /// Releases are on the default channel (scripts/appcast.py marks one beta only on request), so the beta switch starts off.
+    nonisolated static let betasDefault = false
+    /// Set when a feed holds a beta-channel item newer than this build: only then does Settings show "Include beta versions".
+    nonisolated static let betaSeenKey = "updateBetaSeen"
     nonisolated static func allowedChannels(defaults: UserDefaults) -> Set<String> {
         (defaults.object(forKey: betaKey) as? Bool ?? betasDefault) ? ["beta"] : []
     }
@@ -71,6 +76,9 @@ final class Updater {
 
     /// The coordinator listens here (set once at launch).
     var onOffer: ((UpdateOffer) -> Void)?
+    /// Auto-install: the update is downloaded and waits for a restart (the closure installs it at once).
+    var onReadyToRestart: ((UpdateOffer) -> Void)?
+    private var restartBlock: (() -> Void)?
     var onUpdateWindow: ((Bool) -> Void)?
     var onChoice: ((Choice) -> Void)?
 
@@ -97,6 +105,15 @@ final class Updater {
         get { defaults.bool(forKey: Self.autoInstallKey) }
         set { defaults.set(newValue, forKey: Self.autoInstallKey); updater?.automaticallyDownloadsUpdates = newValue; NotificationCenter.default.post(name: Self.didChange, object: nil) }
     }
+    /// The beta row is shown when a beta is on offer, or when the user already switched betas on.
+    var showsBetaRow: Bool { includeBetas || defaults.bool(forKey: Self.betaSeenKey) }
+    func noteBetaItems(_ versions: [(channel: String?, build: String)]) {
+        let seen = versions.contains { $0.channel == "beta" && UpdateVersion.isNewer($0.build, than: currentBuild) }
+        if seen != defaults.bool(forKey: Self.betaSeenKey) { defaults.set(seen, forKey: Self.betaSeenKey); NotificationCenter.default.post(name: Self.didChange, object: nil) }
+    }
+    /// Installs the downloaded update now and relaunches (auto-install mode).
+    func restartNow() { restartBlock?() }
+
     /// The option is greyed out without automatic checks and on a Homebrew install.
     var autoInstallAvailable: Bool { hasConsent && !isHomebrew }
     var lastChecked: Date? { (defaults.object(forKey: Self.lastCheckedKey) as? Double).map { Date(timeIntervalSince1970: $0) } }
@@ -110,14 +127,15 @@ final class Updater {
     }
 
     /// The user's answer (first-launch box, the one-time card, either Settings switch).
-    func setConsent(_ on: Bool) {
+    /// `checkAfter`: seconds until the first check. The first-launch box passes 60 so the check never lands on the box's quiet minute.
+    func setConsent(_ on: Bool, checkAfter: TimeInterval = 1) {
         defaults.set(on, forKey: Self.consentKey)
         if on {
-            if isHomebrew { armHomebrewTimer(firstAfter: 1) }
+            if isHomebrew { armHomebrewTimer(firstAfter: checkAfter) }
             else if started { updater?.automaticallyChecksForUpdates = true }
             else if !suppressed {
                 startIfAllowed(diagnostics: false, testHooks: false)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkInBackground() }
+                DispatchQueue.main.asyncAfter(deadline: .now() + checkAfter) { [weak self] in self?.checkInBackground() }
             }
         } else {
             updater?.automaticallyChecksForUpdates = false
@@ -191,6 +209,7 @@ final class Updater {
         guard let data = try? await feedFetch(url) else { return .failed }
         recordCheck()
         let entries = AppcastReader.parse(data)
+        noteBetaItems(entries.map { ($0.channel, $0.build) })
         guard !entries.isEmpty else { return .failed }
         let build = currentBuild
         let os = ProcessInfo.processInfo.operatingSystemVersion
@@ -237,6 +256,14 @@ final class Updater {
                                 highlights: n.highlights, hasFixes: !n.fixes.isEmpty, sizeBytes: item.contentLength)
         onOffer?(offer)
         if handledBySparkle { onUpdateWindow?(true) }
+    }
+    fileprivate func sparkleLoaded(_ items: [SUAppcastItem]) { recordCheck(); noteBetaItems(items.map { ($0.channel, $0.versionString) }) }
+    fileprivate func sparkleWillInstallOnQuit(_ item: SUAppcastItem, now install: @escaping () -> Void) {
+        restartBlock = install
+        let n = ReleaseNotes.parse(html: item.itemDescription ?? "")
+        var o = UpdateOffer(version: item.displayVersionString, build: item.versionString, critical: item.isCriticalUpdate, highlights: n.highlights, hasFixes: !n.fixes.isEmpty, sizeBytes: item.contentLength)
+        o.readyToRestart = true
+        onReadyToRestart?(o)
     }
     fileprivate func sparkleSessionEnded() { onUpdateWindow?(false) }
     fileprivate func sparkleChoice(_ c: SPUUserUpdateChoice) {
@@ -297,5 +324,9 @@ final class UpdaterDelegate: NSObject, @MainActor SPUUpdaterDelegate, @MainActor
     func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
         owner?.sparkleChoice(choice)
     }
-    func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) { owner?.recordCheck() }
+    func updater(_ updater: SPUUpdater, didFinishLoading appcast: SUAppcast) { owner?.sparkleLoaded(appcast.items) }
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        owner?.sparkleWillInstallOnQuit(item, now: immediateInstallHandler)
+        return true   // we own the restart: the pill offers it; Sparkle still installs on quit either way
+    }
 }

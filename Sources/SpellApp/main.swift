@@ -8,6 +8,11 @@ import SpellCore
 // reads the environment, so no hook anywhere in the app can be reached from the outside.
 let diagnosticsOn = Diagnostics.enabled
 if !diagnosticsOn { Diagnostics.scrubEnvironment() }
+// Diagnostics only: hook variables kept in the `diagnosticsEnv` default (a dictionary) are added to the environment, so a copy that Sparkle
+// relaunches (no environment of its own) keeps the same hooks. The end-to-end update test uses it in its own bundle-ID domain.
+if diagnosticsOn, let extra = UserDefaults.standard.dictionary(forKey: "diagnosticsEnv") as? [String: String] {
+    for (k, v) in extra where k.hasPrefix("SPELL_") { setenv(k, v, 0) }
+}
 
 // Command-line options: --dump-capabilities, --helper-status and --unregister-helper are public;
 // the rest need diagnostics. They run inside the app binary because SMAppService needs the bundle
