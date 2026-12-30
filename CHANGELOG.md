@@ -5,6 +5,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-30 (beta)
+
 ### Added
 - **Updates from inside Spell.** A small "Update available" pill appears in the sidebar (amber and "Important update" for a critical one); it never opens a window or a sheet by itself. Click it for Sparkle's standard window: Install and Relaunch, Remind Me Later, Skip This Version. The first check runs 10 seconds after launch, then daily, and never while a sheet is open or within a minute after one. After an update a small "What's new" sheet shows the highlights once (a release with only fixes gets a one-line "Updated to" notice instead).
 - Settings › General › **Updates**: check automatically, download and install automatically (off by default), Check Now with the last-checked time, and the version. The automatic-check switch is also in Settings › Privacy, and **Check for Updates…** is in the Spell menu.
