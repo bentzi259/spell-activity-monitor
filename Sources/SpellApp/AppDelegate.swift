@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     override init() { super.init() }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        TelemetryController.shared.captureLaunchContext()
         PerfLog.start()
         ProcessActionUI.onEvent = { event in
             switch event {
@@ -130,6 +131,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         ReportsController.shared.start(window: shell.window, forceSheet: env["SPELL_SHOW_CONSENT"] == "1")
         // One-time offer to remove the old Lucid (after the consent sheet; never in diagnostics or test-hook runs).
         if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { LegacyLucidOffer.showAfterConsent(on: shell.window) }
+        // One quiet question about the optional helper (first time, and once after an upgrade); same quiet-run rule.
+        if !Diagnostics.enabled && !testHooks && env["SPELL_FRONT"] == nil && env["SPELL_SNAP_DIR"] == nil { HelperInvite.scheduleWhenQuiet(window: shell.window, health: { [weak self] in self?.shell?.helperHealth ?? .unknown }) }
         // In-app updates: the first check runs 10 s after launch and only with consent; never in diagnostics or test-hook runs, and a
         // Homebrew install is only told, never updated by the app. The sidebar pill, the sheets and the quiet rules are in Update/.
         // SPELL_UPDATE_LIVE=1 (diagnostics): the real update flow runs in a test copy (see UpdateLiveCheck.swift).

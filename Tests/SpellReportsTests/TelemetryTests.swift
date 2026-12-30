@@ -484,3 +484,63 @@ private final class Counter: @unchecked Sendable { private let l = NSLock(); pri
         #expect(store.queued().isEmpty && !store.state().stopped)
     }
 }
+
+// MARK: 0.11.1: launch context, helper invitation, stalls, new words
+
+@Suite struct TelemetryContextTests {
+    @Test func launchContextClassification() {
+        #expect(LaunchContext.classify(previousVersion: nil, currentVersion: "0.11.1", launchedAtLogin: false) == .first)
+        #expect(LaunchContext.classify(previousVersion: "0.11.0", currentVersion: "0.11.1", launchedAtLogin: true) == .first)
+        #expect(LaunchContext.classify(previousVersion: "0.11.1", currentVersion: "0.11.1", launchedAtLogin: true) == .login)
+        #expect(LaunchContext.classify(previousVersion: "0.11.1", currentVersion: "0.11.1", launchedAtLogin: false) == .normal)
+        #expect(LaunchContext.looksLikeLoginLaunch(secondsSinceBoot: 60, loginItemOn: true))
+        #expect(!LaunchContext.looksLikeLoginLaunch(secondsSinceBoot: 60, loginItemOn: false))
+        #expect(!LaunchContext.looksLikeLoginLaunch(secondsSinceBoot: 4000, loginItemOn: true))
+        #expect(!LaunchContext.looksLikeLoginLaunch(secondsSinceBoot: -1, loginItemOn: true))
+    }
+    @Test func launchContextPicksTheMetric() {
+        let (e, store, _, _) = engine()
+        e.recordPerf(launchMs: 900, frameDropPercent: nil, memoryMB: nil, launch: .login, sampleRate: 1)
+        #expect(store.queued().map(\.event) == [.perf(.launchTimeLogin, bucket: 2)])
+        #expect(LaunchContext.first.metric == .launchTimeFirst && LaunchContext.normal.metric == .launchTime)
+    }
+    @Test func helperInviteIsShownFirstThenOnceAfterAnUpgrade() {
+        func show(declined: Bool = false, count: Int, last: String?, now: String, ok: Bool = true, apps: Bool = true) -> Bool {
+            HelperInvitePolicy.shouldShow(helperNotRegistered: ok, canRegister: apps, declinedForever: declined, invitesShown: count, lastInvitedVersion: last, currentVersion: now)
+        }
+        #expect(show(count: 0, last: nil, now: "0.11.1"))
+        #expect(!show(count: 1, last: "0.11.1", now: "0.11.1"))        // same version: not again
+        #expect(show(count: 1, last: "0.11.1", now: "0.12.0"))         // after an upgrade: once more
+        #expect(!show(count: 2, last: "0.12.0", now: "0.13.0"))        // never a third time
+        #expect(!show(declined: true, count: 0, last: nil, now: "0.11.1"))
+        #expect(!show(count: 0, last: nil, now: "0.11.1", ok: false))  // helper already on / waiting for approval
+        #expect(!show(count: 0, last: nil, now: "0.11.1", apps: false))
+    }
+    @Test func stallsAreBucketedPerPictureAndCapped() {
+        let (e, store, _, _) = engine()
+        #expect(e.recordStall(picture: .glassInstruments, ms: 2500))
+        #expect(store.queued().map(\.event) == [.perf(.stallGlassInstruments, bucket: 2)])
+        for _ in 0..<10 { e.recordStall(picture: .neuralCosmos, ms: 200_000) }
+        #expect(store.queued().count == TelemetryStore.maxStallsPerDay)
+        // the sampled metrics keep their own room
+        e.recordPerf(launchMs: 900, frameDropPercent: 3, memoryMB: 250, sampleRate: 1)
+        #expect(store.queued().count == TelemetryStore.maxStallsPerDay + 3)
+        #expect(TelemetryBuckets.bucket(200_000, edges: TelemetryBuckets.stallMs) == 9)
+        #expect(Telemetry.PerfMetric.allCases.filter(\.isStall).count == Telemetry.Picture.allCases.count)
+    }
+    @Test func stallOwnerMapsToAPicture() {
+        #expect(Telemetry.picture(forOwner: "VitalsPanelView", current: .neuralCosmos) == .holographicVitals)
+        #expect(Telemetry.picture(forOwner: "InstrumentsPanelView", current: .neuralCosmos) == .glassInstruments)
+        #expect(Telemetry.picture(forOwner: "HeroMetalView", current: .processCloud) == .processCloud)
+    }
+    private func batch(_ events: [TelemetryEvent], id: String? = "b1d6e3f2-5c8a-4f0e-9a37-c4d2e8b1a6f5") -> TelemetryBatch {
+        TelemetryBatch(installId: id, appVersion: "0.11.1", build: 12, macOS: "26.1", events: events)
+    }
+    @Test func newWordsValidate() {
+        let evs: [TelemetryEvent] = [.feature(.helperInviteShown), .feature(.helperInviteDeclined), .feature(.updateCardOn), .feature(.updateCardDeclined), .feature(.updatePillShown),
+                                     .feature(.updateStarted), .feature(.legacyLucidOffered), .feature(.legacyLucidAccepted), .feature(.legacyLucidDeclined)]
+        #expect(TelemetryValidator.problem(batch(evs)) == nil)
+        let perf: [TelemetryEvent] = [.perf(.launchTimeFirst, bucket: 4), .perf(.launchTimeLogin, bucket: 9), .perf(.stallProcessCloud, bucket: 0)]
+        #expect(TelemetryValidator.problem(batch(perf, id: nil)) == nil)
+    }
+}

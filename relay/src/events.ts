@@ -17,8 +17,14 @@ export const FEATURES = [
   "reportProblem", "copyDiagnostics", "diagnose",
   "adminQuit", "adminForceQuit", "serviceRestart",
   "loginAgentOff", "loginAgentOn",
+  "helperInviteShown", "helperInviteDeclined",
+  "updateCardOn", "updateCardDeclined", "updatePillShown", "updateStarted",
+  "legacyLucidOffered", "legacyLucidAccepted", "legacyLucidDeclined",
 ] as const;
-export const PERF_METRICS = ["launchTime", "frameDrop", "memoryPeak"] as const;
+export const PERF_METRICS = [
+  "launchTime", "frameDrop", "memoryPeak", "launchTimeFirst", "launchTimeLogin",
+  "stallNeuralCosmos", "stallProcessCloud", "stallGlassInstruments", "stallHolographicVitals",
+] as const;
 export const SUBSYSTEMS = ["app", "core", "helper", "cosmos", "instruments", "vitals", "reports", "telemetry"] as const;
 export const CATEGORIES = ["render", "sensors", "helper", "network", "reports", "safety", "process", "telemetry"] as const;
 export const CODES = [

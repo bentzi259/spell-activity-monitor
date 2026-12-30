@@ -18,7 +18,7 @@ struct HelperPanelState: Equatable {
         case .enabledNotAnswering:
             return .init(status: "Not answering", detail: "Turn it off and on again in Login Items.", action: .openLoginItems, dot: .systemOrange)
         case .notRegistered:
-            if runsFromApplications { return .init(status: "Off", detail: nil, action: .enable, dot: .tertiaryLabelColor) }
+            if runsFromApplications { return .init(status: "Off", detail: "Turn it on to see numbers for system processes such as WindowServer and kernel_task. It only reads, and macOS asks you to approve it once.", action: .enable, dot: .tertiaryLabelColor) }
             return .init(status: "Off", detail: translocated
                          ? "macOS opened a temporary copy of Spell. Quit Spell and open it again from Applications."
                          : "To use the helper, move Spell to /Applications.", action: nil, dot: .tertiaryLabelColor)

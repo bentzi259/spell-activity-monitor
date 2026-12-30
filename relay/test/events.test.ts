@@ -199,3 +199,17 @@ describe("stats endpoint", () => {
     expect(r.status).toBe(404);
   });
 });
+
+describe("0.11.1 words", () => {
+  it("accepts the new feature and perf words and still rejects unknown ones", () => {
+    const feats = ["helperInviteShown", "helperInviteDeclined", "updateCardOn", "updateCardDeclined", "updatePillShown", "updateStarted", "legacyLucidOffered", "legacyLucidAccepted", "legacyLucidDeclined"];
+    const ok = E.validateEventBatch(idBatch(feats.map((feature) => ({ t: "feature", feature }))));
+    expect(typeof ok).toBe("object");
+    expect((ok as E.EventBatch).dropped).toBe(0);
+    const metrics = ["launchTimeFirst", "launchTimeLogin", "stallNeuralCosmos", "stallProcessCloud", "stallGlassInstruments", "stallHolographicVitals"];
+    const perf = E.validateEventBatch(anonBatch(metrics.map((metric) => ({ t: "perf", metric, bucket: 9 }))));
+    expect((perf as E.EventBatch).events.length).toBe(metrics.length);
+    const mixed = E.validateEventBatch(anonBatch([{ t: "perf", metric: "stallNothing", bucket: 1 }, { t: "perf", metric: "launchTimeLogin", bucket: 1 }])) as E.EventBatch;
+    expect(mixed.dropped).toBe(1);
+  });
+});

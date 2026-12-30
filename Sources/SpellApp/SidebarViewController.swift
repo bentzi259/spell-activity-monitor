@@ -326,7 +326,7 @@ final class SidebarStatusView: NSView {
         case .notRegistered:
             dot = .tertiaryLabelColor
             showButton = HelperInstaller.runsFromApplications()
-            text = showButton ? "Spell works without its optional helper. Turn it on to see numbers for macOS system processes."
+            text = showButton ? "Spell works without its optional helper. Turn it on to see numbers for system processes such as WindowServer and kernel_task."
                               : (HelperInstaller.isTranslocated()
                                  ? "macOS opened a temporary copy of Spell. To use the optional helper, quit Spell and open it again from Applications."
                                  : "Spell works without its optional helper. To use it, move Spell to /Applications.")

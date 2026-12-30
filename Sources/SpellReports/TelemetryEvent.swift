@@ -13,9 +13,26 @@ public enum Telemetry {
     public enum Page: String, CaseIterable, Codable, Sendable { case overview, apps, processes, cpu, memory, energy, gpu, disk, network, battery, fans, settings }
     public enum Feature: String, CaseIterable, Codable, Sendable {
         case speedTestRun, speedTestAuto, helperEnabled, processQuit, processForceQuit, processSample, processRelaunch, processSignal, settingsOpened, reportProblem, copyDiagnostics, diagnose,
-             adminQuit, adminForceQuit, serviceRestart, loginAgentOff, loginAgentOn
+             adminQuit, adminForceQuit, serviceRestart, loginAgentOff, loginAgentOn,
+             helperInviteShown, helperInviteDeclined,
+             updateCardOn, updateCardDeclined, updatePillShown, updateStarted,
+             legacyLucidOffered, legacyLucidAccepted, legacyLucidDeclined
     }
-    public enum PerfMetric: String, CaseIterable, Codable, Sendable { case launchTime, frameDrop, memoryPeak }
+    /// `launchTime` is a normal launch; `launchTimeFirst` the first launch after an install or upgrade; `launchTimeLogin` a launch at login
+    /// (see `LaunchContext`). `stall*` = how long a hero picture presented no frame (bucket = `TelemetryBuckets.stallMs`), one metric per picture.
+    public enum PerfMetric: String, CaseIterable, Codable, Sendable {
+        case launchTime, frameDrop, memoryPeak, launchTimeFirst, launchTimeLogin
+        case stallNeuralCosmos, stallProcessCloud, stallGlassInstruments, stallHolographicVitals
+        public var isStall: Bool { rawValue.hasPrefix("stall") }
+        public static func stall(_ p: Picture) -> PerfMetric {
+            switch p {
+            case .neuralCosmos: .stallNeuralCosmos
+            case .processCloud: .stallProcessCloud
+            case .glassInstruments: .stallGlassInstruments
+            case .holographicVitals: .stallHolographicVitals
+            }
+        }
+    }
 
     /// The once-a-day description of this Mac and these settings. Version, build and macOS ride on the batch.
     public struct Daily: Equatable, Codable, Sendable {
@@ -156,6 +173,8 @@ public enum TelemetryValidator {
 public enum TelemetryBuckets {
     public static let launchMs: [Double] = [300, 600, 1000, 1500, 2500, 4000, 7000, 12000, 20000]
     public static let frameDropPercent: [Double] = [0.5, 1, 2, 4, 7, 12, 20, 35, 60]
+    /// A picture that presented no frame for this long (ms). The watchdog starts counting at 1.2 s, so the first edge is just above that.
+    public static let stallMs: [Double] = [1500, 2000, 3000, 5000, 8000, 15000, 30000, 60000, 120000]
     public static let memoryMB: [Double] = [100, 150, 200, 300, 400, 600, 900, 1400, 2500]
     public static func bucket(_ v: Double, edges: [Double]) -> Int { min(TelemetryValidator.maxBucket, edges.filter { v >= $0 }.count) }
 }

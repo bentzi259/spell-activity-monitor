@@ -9,6 +9,7 @@ public final class TelemetryStore: @unchecked Sendable {
     public static let maxLogRowsPerDay = 30
     public static let maxAge: TimeInterval = 7 * 86_400
     public static let maxQueued = 500
+    public static let maxStallsPerDay = 4
 
     public struct Queued: Codable, Equatable, Sendable { public var ts: Int; public var event: TelemetryEvent }
     public struct State: Codable, Equatable, Sendable {
@@ -17,6 +18,7 @@ public final class TelemetryStore: @unchecked Sendable {
         public var seenPages: [String] = []
         public var seenFeatures: [String] = []
         public var perfToday = 0   // perf rows today (one per metric, at most 3)
+        public var stallsToday = 0   // stall perf rows today (at most `maxStallsPerDay`, apart from the sampled ones)
         public var recordedToday = 0
         /// Log counters not yet turned into rows: "subsystem|category|code|level" -> count.
         public var pendingLogs: [String: Int] = [:]
@@ -34,6 +36,7 @@ public final class TelemetryStore: @unchecked Sendable {
             seenPages = (try? c.decode([String].self, forKey: .seenPages)) ?? []
             seenFeatures = (try? c.decode([String].self, forKey: .seenFeatures)) ?? []
             perfToday = (try? c.decode(Int.self, forKey: .perfToday)) ?? 0
+            stallsToday = (try? c.decode(Int.self, forKey: .stallsToday)) ?? 0
             recordedToday = (try? c.decode(Int.self, forKey: .recordedToday)) ?? 0
             pendingLogs = (try? c.decode([String: Int].self, forKey: .pendingLogs)) ?? [:]
             logRowsToday = (try? c.decode(Int.self, forKey: .logRowsToday)) ?? 0
@@ -74,7 +77,7 @@ public final class TelemetryStore: @unchecked Sendable {
     private func rolled(_ s: State, now: Date) -> State {
         let today = Self.utcDay(now)
         guard s.day != today else { return s }
-        var n = s; n.day = today; n.dailyDone = false; n.seenPages = []; n.seenFeatures = []; n.perfToday = 0; n.recordedToday = 0; n.logRowsToday = 0
+        var n = s; n.day = today; n.dailyDone = false; n.seenPages = []; n.seenFeatures = []; n.perfToday = 0; n.stallsToday = 0; n.recordedToday = 0; n.logRowsToday = 0
         return n
     }
 
@@ -100,7 +103,9 @@ public final class TelemetryStore: @unchecked Sendable {
         case .daily: guard !s.dailyDone else { return false }; s.dailyDone = true
         case .page(let p): guard !s.seenPages.contains(p.rawValue) else { return false }; s.seenPages.append(p.rawValue)
         case .feature(let f): guard !s.seenFeatures.contains(f.rawValue) else { return false }; s.seenFeatures.append(f.rawValue)
-        case .perf: guard s.perfToday < 3 else { return false }; s.perfToday += 1
+        case .perf(let m, _):
+            if m.isStall { guard s.stallsToday < Self.maxStallsPerDay else { return false }; s.stallsToday += 1 }
+            else { guard s.perfToday < 3 else { return false }; s.perfToday += 1 }
         case .log: break   // logs come in through `countLog` and `materializeLogs`
         }
         var q = readQueue()

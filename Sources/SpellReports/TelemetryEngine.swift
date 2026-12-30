@@ -90,10 +90,16 @@ public final class TelemetryEngine: @unchecked Sendable {
                      helper: helper, motion: motion, picture: picture, appearance: appearance)
     }
     /// At most once a day, and only on a random share of days (`sampleRate`), so the volume stays small.
-    public func recordPerf(launchMs: Double?, frameDropPercent: Double?, memoryMB: Double?, sampleRate: Double = 0.5, random: () -> Double = { Double.random(in: 0..<1) }) {
+    public func recordPerf(launchMs: Double?, frameDropPercent: Double?, memoryMB: Double?, launch: LaunchContext = .normal, sampleRate: Double = 0.5, random: () -> Double = { Double.random(in: 0..<1) }) {
         guard recording, usageOn, store.state().perfToday == 0, random() < sampleRate else { return }
-        let items: [(Telemetry.PerfMetric, Double?, [Double])] = [(.launchTime, launchMs, TelemetryBuckets.launchMs), (.frameDrop, frameDropPercent, TelemetryBuckets.frameDropPercent), (.memoryPeak, memoryMB, TelemetryBuckets.memoryMB)]
+        let items: [(Telemetry.PerfMetric, Double?, [Double])] = [(launch.metric, launchMs, TelemetryBuckets.launchMs), (.frameDrop, frameDropPercent, TelemetryBuckets.frameDropPercent), (.memoryPeak, memoryMB, TelemetryBuckets.memoryMB)]
         for (m, v, edges) in items { if let v { store.enqueue(.perf(m, bucket: TelemetryBuckets.bucket(v, edges: edges)), now: clock()) } }
+    }
+
+    /// A hero picture presented no frame for `ms` milliseconds. Not sampled (a stall is rare and is the thing to see), but capped per day by the store.
+    @discardableResult
+    public func recordStall(picture: Telemetry.Picture, ms: Double) -> Bool {
+        record(.perf(.stall(picture), bucket: TelemetryBuckets.bucket(ms, edges: TelemetryBuckets.stallMs)))
     }
 
     // MARK: sending

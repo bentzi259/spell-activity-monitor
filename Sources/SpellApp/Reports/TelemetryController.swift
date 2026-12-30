@@ -120,12 +120,58 @@ final class TelemetryController {
     func settingsOpened() { engine.page(.settings); engine.feature(.settingsOpened) }
     func feature(_ f: Telemetry.Feature) { engine.feature(f) }
 
-    /// Launch time (process start to now) and the peak memory so far, as buckets. Frame-drop rate is not measured yet.
+    /// A hero picture stopped presenting frames for `ms`: a bucket per picture, never the picture's contents. The watchdog gives the host's
+    /// type name; the Overview picture is one class for all styles, so an unspecific name means the picture now selected.
+    func stall(ownerTypeName: String, ms: Double) {
+        let current = Telemetry.Picture(rawValue: OverviewPicture.current.rawValue) ?? .neuralCosmos
+        engine.recordStall(picture: Telemetry.picture(forOwner: ownerTypeName, current: current), ms: ms)
+    }
+
+    // MARK: launch context
+
+    static let lastVersionKey = "telemetryLastLaunchVersion"
+    private(set) var launchContext: LaunchContext = .normal
+
+    /// Call once, first thing in applicationDidFinishLaunching (the Apple event that launched the app is only current there).
+    /// Login detection: macOS marks an app opened by a login item with `keyAELaunchedAsLogInItem` in the "open application" event, for
+    /// SMAppService items too; that is exact, so it comes first. Fallback, when the event says nothing: the process began within three
+    /// minutes of boot while Spell's "Open at login" item is on. "First" = the version differs from the one that last ran.
+    func captureLaunchContext() {
+        let defaults = ReportsController.shared.settings.defaults
+        let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+        let previous = defaults.string(forKey: Self.lastVersionKey)
+        defaults.set(current, forKey: Self.lastVersionKey)
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        var atLogin = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue == OSType(keyAELaunchedAsLogInItem)
+        if !atLogin, let boot = Self.bootTime() {
+            atLogin = LaunchContext.looksLikeLoginLaunch(secondsSinceBoot: Self.processStart().map { $0 - boot } ?? -1,
+                                                         loginItemOn: LoginItem.isOn(LoginItem.makeDefault().status))
+        }
+        launchContext = LaunchContext.classify(previousVersion: previous, currentVersion: current, launchedAtLogin: atLogin)
+        previousVersion = previous
+    }
+    /// The version that ran before this one (nil on a first install); the helper invitation uses it too.
+    private(set) var previousVersion: String?
+    private static func bootTime() -> Double? {
+        var tv = timeval(); var size = MemoryLayout<timeval>.stride
+        guard sysctlbyname("kern.boottime", &tv, &size, nil, 0) == 0 else { return nil }
+        return Double(tv.tv_sec) + Double(tv.tv_usec) / 1e6
+    }
+    private static func processStart() -> Double? {
+        var kp = kinfo_proc(); var size = MemoryLayout<kinfo_proc>.stride
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, getpid()]
+        guard sysctl(&mib, 4, &kp, &size, nil, 0) == 0 else { return nil }
+        return Double(kp.kp_proc.p_un.__p_starttime.tv_sec) + Double(kp.kp_proc.p_un.__p_starttime.tv_usec) / 1e6
+    }
+
+    /// Launch time (process start to now) and the peak memory so far, as buckets. Frame-drop rate is not measured (see `recordPerf`).
     private func recordPerf() {
         var info = rusage_info_v4()
         let ok = withUnsafeMutablePointer(to: &info) { p in p.withMemoryRebound(to: rusage_info_t?.self, capacity: 1) { proc_pid_rusage(getpid(), RUSAGE_INFO_V4, $0) } } == 0
         let peakMB = ok ? Double(info.ri_lifetime_max_phys_footprint) / 1_048_576 : nil
-        engine.recordPerf(launchMs: launchMilliseconds, frameDropPercent: nil, memoryMB: peakMB)
+        // frameDropPercent stays nil: the only frame measurement is PerfLog, which is debug-only (it hooks every drawable's presented handler);
+        // doing that for every user would cost more than the number is worth. HeroWatchdog reports stalls instead (`stall`).
+        engine.recordPerf(launchMs: launchMilliseconds, frameDropPercent: nil, memoryMB: peakMB, launch: launchContext)
     }
 
     /// Time from process start to the first window, measured once at launch by `markWindowShown`.

@@ -158,6 +158,7 @@ enum LegacyLucidOffer {
                                         defaults: UserDefaults = .standard) {
         guard remover.shouldOffer(defaults: defaults) else { return }
         let found = remover.detect()
+        TelemetryController.shared.feature(.legacyLucidOffered)
         let alert = NSAlert.make("Remove the old Lucid?", "Spell replaces Lucid. This removes Lucid and its helper.")
         alert.alertStyle = .informational
         alert.addButton(withTitle: "Remove Lucid")
@@ -166,7 +167,8 @@ enum LegacyLucidOffer {
         alert.suppressionButton?.title = "Don\u{2019}t ask again"
         let finish: @MainActor (NSApplication.ModalResponse) -> Void = { response in
             if alert.suppressionButton?.state == .on { defaults.set(true, forKey: LegacyLucidRemover.suppressKey) }
-            guard response == .alertFirstButtonReturn else { return }
+            guard response == .alertFirstButtonReturn else { TelemetryController.shared.feature(.legacyLucidDeclined); return }
+            TelemetryController.shared.feature(.legacyLucidAccepted)
             Task { @MainActor in
                 let result = await remover.remove(found)
                 let a = NSAlert.make(result.failures.isEmpty && !result.adminCancelled ? "Lucid removed" : "Lucid was not fully removed", result.message)

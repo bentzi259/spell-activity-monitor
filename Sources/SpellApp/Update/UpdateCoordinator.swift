@@ -126,7 +126,7 @@ final class UpdateCoordinator {
 
     private func chose(_ c: Updater.Choice) {
         switch c {
-        case .install: logic.clear()
+        case .install: TelemetryController.shared.feature(.updateStarted); logic.clear()
         case .skip: logic.skip()
         case .dismiss: dismissPill(); return
         }
@@ -143,6 +143,7 @@ final class UpdateCoordinator {
     /// "Turn on" = yes; "Not now" and the card's x = no. Either way it is saved, the card never returns, and Settings can change it.
     func answerCard(_ yes: Bool) {
         cardPending = false; cardShown = false
+        TelemetryController.shared.feature(yes ? .updateCardOn : .updateCardDeclined)
         updater.setConsent(yes)
         tick()
     }
@@ -151,6 +152,7 @@ final class UpdateCoordinator {
     /// and for a finished auto-install download the restart itself.
     func openOffer() {
         guard let offer = logic.offer else { return }
+        TelemetryController.shared.feature(.updateStarted)
         if offer.readyToRestart { updater.restartNow() }
         else if updater.isHomebrew { presentHomebrew(offer, on: window) }
         else { updater.checkForUpdates() }
@@ -213,7 +215,9 @@ final class UpdateCoordinator {
         let key = forced || keyOverride || (window?.isKeyWindow ?? false)
         let content = bannerContent(now: t, key: key, sheetUp: sheetUp)
         switch content {
-        case .pill, .restart: logic.markShown()
+        case .pill, .restart:
+            if !logic.shown { TelemetryController.shared.feature(.updatePillShown) }
+            logic.markShown()
         case .card: cardShown = true
         default: break
         }
