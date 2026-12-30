@@ -111,7 +111,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             tint = critical ? .systemOrange : .systemGreen
             icon.image = NSImage(systemSymbolName: critical ? "exclamationmark.circle.fill" : "arrow.triangle.2.circlepath.circle.fill", accessibilityDescription: nil)?.withSymbolConfiguration(.init(pointSize: 17, weight: .regular))
             title.stringValue = critical ? UpdateCopy.restartTitleCritical : UpdateCopy.restartTitle
-            subtitle.stringValue = v
+            subtitle.stringValue = critical ? "Important \u{00B7} \(v)" : v
             openButton.setAccessibilityLabel(UpdateCopy.restartAccessibility(version: v))
             openButton.toolTip = UpdateCopy.restartAccessibility(version: v)
         case .card:

@@ -245,7 +245,7 @@ private let feedXML = """
         b.onCardAnswer = { answers.append($0) }
         b.set(.card, animated: false)
         b.testing.turnOn.performClick(nil); b.testing.notNow.performClick(nil)
-        #expect(answers == [true, false] && b.testing.title == "Get updates in Spell" && b.testing.turnOn.keyEquivalent == "\r" && b.testing.notNow.keyEquivalent == "")
+        #expect(answers == [true, false] && b.testing.title == "Get updates" && b.testing.turnOn.keyEquivalent == "\r" && b.testing.notNow.keyEquivalent == "")
         #expect(UpdateCopy.cardBody == "Spell checks GitHub once a day. GitHub sees only your IP address and Spell version.")
     }
     @Test func settingsSectionMirrorsTheUpdater() {
@@ -328,7 +328,7 @@ private let feedXML = """
     @Test func criticalDownloadedUpdateKeepsTheAmberPill() {
         let b = UpdateBannerView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
         b.set(.restart(version: "0.11.0", critical: true), animated: false)
-        #expect(b.testing.title == "Restart for important update")
+        #expect(b.testing.title == "Restart to update")
         let d = UserDefaults(suiteName: "restart-crit-\(UUID())")!
         let c = UpdateCoordinator(updater: Updater(defaults: d, caskroomPaths: [], exists: { _ in false }), defaults: d)
         var o = UpdateCoordinator.sampleOffer; o.critical = true; o.readyToRestart = true
