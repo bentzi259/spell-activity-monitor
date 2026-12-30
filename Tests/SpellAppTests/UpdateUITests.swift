@@ -392,3 +392,52 @@ private let feedXML = """
         #expect(UpdateCoordinator.hostWindow(sheet) === sheet)   // a sheet that is not attached is its own host
     }
 }
+
+@MainActor @Suite struct UpdateRelaunchTests {
+    @Test func whatsNewIsNeverShownTwiceForTheSameVersion() {
+        let d = suite()
+        d.set(["0.11.0": ["A", "B"]], forKey: UpdateCoordinator.notesKey)
+        d.set("0.10.2", forKey: UpdateCoordinator.lastSeenKey)
+        func launch() -> UpdateCoordinator {
+            let c = UpdateCoordinator(updater: Updater(defaults: d, caskroomPaths: [], exists: { _ in false }), defaults: d)
+            c.versionProvider = { "0.11.0" }
+            c.planWhatsNew(isExistingUser: true)
+            return c
+        }
+        let first = launch()
+        #expect(first.pendingWhatsNew?.version == "0.11.0")
+        first.markWhatsNewSeen("0.11.0")                    // shown, then closed any way (Got it, Esc, x)
+        #expect(launch().pendingWhatsNew == nil)            // a relaunch with fresh objects: nothing
+        // the one-line notice follows the same rule
+        let n = suite()
+        n.set("0.10.2", forKey: UpdateCoordinator.lastSeenKey)
+        let c1 = UpdateCoordinator(updater: Updater(defaults: n, caskroomPaths: [], exists: { _ in false }), defaults: n); c1.versionProvider = { "0.10.3" }
+        c1.planWhatsNew(isExistingUser: true)
+        #expect(c1.pendingWhatsNew?.decision == .notice)
+        c1.markWhatsNewSeen("0.10.3")
+        let c2 = UpdateCoordinator(updater: Updater(defaults: n, caskroomPaths: [], exists: { _ in false }), defaults: n); c2.versionProvider = { "0.10.3" }
+        c2.planWhatsNew(isExistingUser: true)
+        #expect(c2.pendingWhatsNew == nil)
+        c2.versionProvider = { "0.10.4" }; c2.planWhatsNew(isExistingUser: true)   // a later version is new again
+        #expect(c2.pendingWhatsNew?.version == "0.10.4")
+    }
+
+    @Test func closingTheCardWithXIsNotNowAndItNeverComesBack() {
+        let d = suite()
+        let u1 = Updater(defaults: d, caskroomPaths: [], exists: { _ in false })
+        #expect(UpdateConsentState.resolve(answer: u1.consentAnswer, firstLaunchAnswered: true) == .needsCard)
+        let c1 = UpdateCoordinator(updater: u1, defaults: d)
+        let b = UpdateBannerView(frame: NSRect(x: 0, y: 0, width: 240, height: 400))
+        var answers: [Bool] = []
+        b.onCardAnswer = { answers.append($0); c1.answerCard($0) }
+        b.set(.card, animated: false)
+        #expect(!b.testing.dismiss.isHidden)
+        b.testing.dismiss.performClick(nil)                  // the x
+        #expect(answers == [false])
+        let u2 = Updater(defaults: d, caskroomPaths: [], exists: { _ in false })   // relaunch
+        #expect(u2.consentAnswer == false && !u2.hasConsent)  // updates stay off
+        #expect(UpdateConsentState.resolve(answer: u2.consentAnswer, firstLaunchAnswered: true) == .off)   // no card again
+        u2.configure(diagnostics: true, testHooks: false); u2.setConsent(true)   // Settings can still turn it on
+        #expect(u2.hasConsent)
+    }
+}

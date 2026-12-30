@@ -136,7 +136,9 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
         }
         cardBody.isHidden = !isCard; turnOn.isHidden = !isCard; notNow.isHidden = !isCard
         let isPill: Bool = { switch c { case .pill, .restart: return true; default: return false } }()
-        dismissButton.isHidden = !isPill
+        dismissButton.isHidden = !(isPill || isCard)
+        dismissButton.setAccessibilityLabel(isCard ? UpdateCopy.cardNotNow : UpdateCopy.pillDismissAccessibility)
+        dismissButton.toolTip = isCard ? UpdateCopy.cardNotNow : UpdateCopy.pillDismissAccessibility
         openButton.isHidden = isCard
         openButton.isEnabled = isPill
         title.setAccessibilityElement(isCard); title.setAccessibilityLabel(isCard ? UpdateCopy.cardTitle + ". " + UpdateCopy.cardBody : nil)
@@ -177,7 +179,8 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
             // Title, body and buttons share the title's leading edge (x = 36).
             let bw = max(60, pw - 46)
             icon.frame = NSRect(x: 10, y: 10, width: 20, height: 20)
-            title.frame = NSRect(x: 36, y: 12, width: bw, height: 16)
+            title.frame = NSRect(x: 36, y: 12, width: bw - 18, height: 16)
+            dismissButton.frame = NSRect(x: pw - 26, y: 8, width: 20, height: 20)
             let bh = ceil(cardBody.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: bw, height: 1000)).height ?? 30)
             cardBody.frame = NSRect(x: 36, y: 12 + 16 + 2, width: bw, height: bh)
             let by = 12 + 16 + 2 + bh + 8
@@ -188,7 +191,7 @@ final class UpdateBannerView: NSView, @MainActor NSAccessibilityCustomRotorItemS
     }
 
     @objc private func open() { onOpen() }
-    @objc private func dismiss() { onDismiss() }
+    @objc private func dismiss() { if case .card = content { onCardAnswer(false) } else { onDismiss() } }
     @objc private func cardYes() { onCardAnswer(true) }
     @objc private func cardNo() { onCardAnswer(false) }
 

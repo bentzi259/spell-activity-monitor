@@ -49,7 +49,12 @@ final class UpdateCoordinator {
         self.defaults = defaults
     }
 
-    var bundleVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+    var versionProvider: () -> String = { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0" }
+    var bundleVersion: String { versionProvider() }
+    /// What's new / the notice waiting to be shown on this run (nil = nothing, or already shown for this version).
+    var pendingWhatsNew: (decision: WhatsNewDecision, version: String)? { whatsNew.map { ($0.decision, $0.version) } }
+    /// Shown (and so closed or dismissed in any way): never again for this version.
+    func markWhatsNewSeen(_ version: String) { defaults.set(version, forKey: Self.lastSeenKey) }
 
     // MARK: start
 
@@ -135,7 +140,8 @@ final class UpdateCoordinator {
         tick()
     }
 
-    private func answerCard(_ yes: Bool) {
+    /// "Turn on" = yes; "Not now" and the card's x = no. Either way it is saved, the card never returns, and Settings can change it.
+    func answerCard(_ yes: Bool) {
         cardPending = false; cardShown = false
         updater.setConsent(yes)
         tick()
@@ -232,7 +238,7 @@ final class UpdateCoordinator {
         guard let w = whatsNew, key, !sheetUp, whatsNewGate.isQuiet(now: t) else { return }
         if !forced { guard let since = keySince, t.timeIntervalSince(since) >= Self.whatsNewDelay else { return } }
         whatsNew = nil
-        defaults.set(w.version, forKey: Self.lastSeenKey)
+        markWhatsNewSeen(w.version)
         defaults.removeObject(forKey: Updater.userInstalledKey)
         switch w.decision {
         case .sheet(let silent): presentWhatsNew(version: w.version, bullets: w.bullets, silent: silent)
