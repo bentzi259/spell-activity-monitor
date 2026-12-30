@@ -14,7 +14,7 @@ Everything stays on the Mac and is shown only in the app window:
 
 - Running processes: names, CPU, memory, disk and network use, and which app owns them.
 - Hardware sensors: temperatures, fans, power, battery, GPU, memory pressure and storage.
-- Optionally, through the privileged helper (you approve it in System Settings): the sensor readings that need root.
+- Optionally, through the privileged helper (you approve it in System Settings): CPU, memory and energy numbers for processes that belong to other users.
   The helper is read-only and answers only the Spell app; see [SECURITY.md](../SECURITY.md).
 - Optionally, on-device Apple Intelligence to explain what a process does. That runs on your Mac and nothing is sent.
 

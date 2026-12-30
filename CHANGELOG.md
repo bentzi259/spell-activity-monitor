@@ -5,6 +5,16 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-31 (beta)
+
+### Added
+- **"See every process?"** A one-time invitation to turn on the helper, which reads CPU, memory and energy for processes that belong to other users (such as `WindowServer` and `kernel_task`). Enable helper, Not now or Don't ask again; after an upgrade it asks once more unless you said Don't ask again.
+- Anonymous usage statistics (only if you share them): whether the helper invitation was shown or declined; whether a launch was the first one after an install or update, at login, or normal; the update card and pill answers; the old-Lucid cleanup answer; and which picture stalled and for how long (in ranges). See docs/PRIVACY.md.
+
+### Fixed
+- The picture watchdog no longer counts a "stall" while the display is asleep, the screen is locked, the screen saver runs or another user is active, so it no longer rebuilds pictures nobody can see.
+- README and docs/PRIVACY.md said the helper reads sensors; it reads only other users' processes.
+
 ## [0.11.0] - 2026-12-30 (beta)
 
 ### Added

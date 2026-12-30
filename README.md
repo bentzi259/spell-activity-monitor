@@ -141,9 +141,9 @@ open builds.noindex/build/Spell.app
 It does not touch `/Applications` unless you pass `INSTALL=1`. Other switches are at the top of [`scripts/build-app.sh`](scripts/build-app.sh). Swift 6, SwiftPM, no third-party dependencies; layout and docs: [docs/ENGINE.md](docs/ENGINE.md), [docs/FACTS.md](docs/FACTS.md), [docs/KB.md](docs/KB.md).
 
 <details>
-<summary><b>The optional helper (fans, sensors, other users' processes)</b></summary>
+<summary><b>The optional helper (other users' processes)</b></summary>
 
-Spell works without it. The helper is a small root daemon that only reads. It adds CPU, memory and energy for processes that belong to other users (such as `WindowServer` and `kernel_task`, about 30% of all processes; without it those rows say "unavailable", never 0) and sensor readings that need root. It answers only the Spell app, runs no commands, writes no files and changes no system setting. Details: [docs/HELPER.md](docs/HELPER.md) and [SECURITY.md](SECURITY.md).
+Spell works without it. The helper is a small root daemon that only reads. It adds CPU, memory and energy for processes that belong to other users (such as `WindowServer` and `kernel_task`, about 30% of all processes; without it those rows say "unavailable", never 0). Fans, temperatures and power work without it. It answers only the Spell app, runs no commands, writes no files and changes no system setting. Details: [docs/HELPER.md](docs/HELPER.md) and [SECURITY.md](SECURITY.md).
 
 **Turn it on:** in the sidebar card click **Enable helper**, then switch Spell on in **System Settings › General › Login Items & Extensions**. The app must be in `/Applications`. macOS asks for approval again after an update that changes the helper.
 
@@ -167,7 +167,7 @@ Open **System Settings › Privacy & Security**, scroll down and click **Open An
 Quit Spell, make sure it is in `/Applications`, and open it again from there.
 
 **Why does the helper run as root?**
-macOS does not let a normal app read other users' processes or some sensors. A root process can. The helper is optional, read-only and talks only to Spell. It never stops anything: to quit or restart a system process, Spell asks macOS for your administrator password each time and runs one fixed command. See [SECURITY.md](SECURITY.md).
+macOS does not let a normal app read other users' processes. A root process can. The helper is optional, read-only and talks only to Spell. It never stops anything: to quit or restart a system process, Spell asks macOS for your administrator password each time and runs one fixed command. See [SECURITY.md](SECURITY.md).
 
 **How much CPU does Spell use itself?**
 It depends on the page and the Motion setting. Still redraws only when numbers change, and Full switches to Calm on battery, in Low Power Mode or when the Mac is hot. Measure it with `swift run SpellBench` and `swift run SpellPictureBench` ([CONTRIBUTING.md](CONTRIBUTING.md)), and file an issue if it uses more than it should.
