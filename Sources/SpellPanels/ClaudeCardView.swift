@@ -114,8 +114,8 @@ final class ClaudeCard {
     @objc private func leftoversTapped() { onQuitLeftovers?() }
     @objc private func sessionTapped() { onQuitSession?() }
 
-    private static func pct(_ cores: Double) -> String { cores < 0.005 ? "0%" : (cores < 0.1 ? String(format: "%.1f%%", cores * 100) : String(format: "%.0f%%", cores * 100)) }
-    private static func part(_ p: ClaudePart) -> String { "\(pct(p.cpu)) \u{00B7} \(IdentityFormat.bytes(p.bytes))" }
+    static func cpu(_ cores: Double) -> String { Fmt.cores(cores) }
+    private static func part(_ p: ClaudePart) -> String { "\(cpu(p.cpu)) \u{00B7} \(IdentityFormat.bytes(p.bytes))" }
     private static func programs(_ n: Int) -> String { "\(n) \(n == 1 ? "program" : "programs")" }
 
     func hide() { if !root.isHidden { root.isHidden = true } }
@@ -153,7 +153,7 @@ final class ClaudeCard {
         }
         // cpu
         cpu.setTitle("WHERE THE CPU GOES")
-        var rows: [(String, String, String?)] = [("Claude Code itself", ClaudeCard.part(m.split.own), "The claude process. 100% = one core.")]
+        var rows: [(String, String, String?)] = [("Claude Code itself", ClaudeCard.part(m.split.own), "The claude process itself.")]
         if m.split.tools.count > 0 { rows.append(("Programs it started \u{00B7} \(m.split.tools.count)", ClaudeCard.part(m.split.tools), "Shells, git, test runners and other programs below the session, without MCP servers.")) }
         if m.split.mcp.count > 0 {
             rows.append(("MCP servers \u{00B7} \(m.split.mcp.count)", ClaudeCard.part(m.split.mcp), m.split.mcpNames.isEmpty ? nil : m.split.mcpNames.joined(separator: ", ")))
@@ -195,7 +195,7 @@ final class ClaudeCard {
         leftovers.setTitle("STILL RUNNING \u{00B7} \(m.leftovers.count)")
         let lshown = m.leftovers.prefix(5)
         var lrows: [(String, String, String?)] = lshown.map {
-            ("\($0.name) \u{00B7} \(ClaudeWords.age(TimeInterval($0.ageSec)))", IdentityFormat.bytes($0.bytes) + ($0.cpu >= 0.005 ? " \u{00B7} " + ClaudeCard.pct($0.cpu) : ""),
+            ("\($0.name) \u{00B7} \(ClaudeWords.age(TimeInterval($0.ageSec)))", ClaudeCard.cpu($0.cpu) + " \u{00B7} " + IdentityFormat.bytes($0.bytes),
              $0.reason == .orphan ? "Left over from this session: its parent is gone." : "Started by this session and still running while it is not working.")
         }
         if m.leftovers.count > 5 { lrows.append(("and \(m.leftovers.count - 5) more", "", nil)) }
@@ -220,7 +220,7 @@ final class ClaudeCard {
             split.setTitle("WHO USES IT")
             let n = s.sessions
             split.fill([("VS Code itself", ClaudeCard.part(s.editor), "Windows, the extension host, language servers and VS Code\u{2019}s own git. Not Claude Code."),
-                        ("Claude Code sessions inside it \u{00B7} \(n)", ClaudeCard.part(s.claude), "Each session\u{2019}s claude process and everything it started, counted once.")])
+                        ("Claude Code in it", ClaudeCard.part(s.claude), "Each session\u{2019}s claude process and everything it started, counted once.")])
             split.setNote("\(n) \(n == 1 ? "session" : "sessions") \u{00B7} \(ClaudeCard.programs(s.claude.count)).")
         } else {
             split.box.isHidden = true
@@ -269,7 +269,7 @@ final class SessionListRow: NSStackView {
     func set(_ r: ClaudeSessionRow) {
         sessionID = r.info.sessionId
         setText(title, r.title)
-        setText(numbers, "\(IdentityFormat.bytes(r.part.bytes)) \u{00B7} \(r.part.cpu < 0.005 ? "0%" : String(format: r.part.cpu < 0.1 ? "%.1f%%" : "%.0f%%", r.part.cpu * 100))")
+        setText(numbers, "\(ClaudeCard.cpu(r.part.cpu)) \u{00B7} \(IdentityFormat.bytes(r.part.bytes))")
         var l = r.info.stateText
         if !r.info.isBusy, let s = r.info.since { l += " \u{00B7} \(ClaudeWords.age(Date().timeIntervalSince(s)))" }
         if let w = r.info.place?.short { l += " \u{00B7} \(w)" }

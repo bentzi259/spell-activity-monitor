@@ -10988,10 +10988,10 @@ enum KBData {
     "comm": "claude"
    },
    "kind": "process",
-   "display_name": "Claude Code (command-line tool)",
+   "display_name": "Claude Code",
    "category": "dev",
    "one_liner": "The Claude Code command-line assistant for programming.",
-   "what_it_does": "The Claude Code CLI installed under ~/.local/bin. Each terminal session runs one; background tasks and sub-agents start more.",
+   "what_it_does": "Claude Code, Anthropic's coding agent. Each session runs one: in a terminal (installed under ~/.local/bin) or in VS Code (a copy inside the Claude Code extension, started by VS Code's extension host). It is not VS Code itself; the programs it runs (builds, tests, git, MCP servers) are counted with it.",
    "why_high": {
     "ram": "Long sessions with large context keep more in memory.",
     "cpu": "Busy while running tools or processing large outputs."
