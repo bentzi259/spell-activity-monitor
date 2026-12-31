@@ -80,7 +80,7 @@ If you use [Claude Code](https://claude.com/claude-code) (Anthropic's coding age
 - **Leftovers and sleeping sessions**: programs still running after a turn ended, and sessions idle for a day that still hold memory. Both can be quit from the inspector after a confirmation that lists what will stop. A session you quit can be resumed with `claude --resume`.
 - **Tokens, never dollars**: cache read and written, input, output and thinking tokens, the last request's size and the number of compactions.
 
-It reads `~/.claude` read-only and only typed fields: titles, model and effort names and numbers. Message text, prompts and tool output are never read, and nothing is sent anywhere ([docs/PRIVACY.md](docs/PRIVACY.md)). Turn it off in Settings › Privacy › *Coding session names*. The file formats are Claude Code's own and change between versions, so a field Spell cannot read is simply left out.
+It reads `~/.claude` read-only and only typed fields: titles, model and effort names and numbers. Message text, prompts and tool output are never decoded, kept or shown, and nothing from these files is sent anywhere ([docs/PRIVACY.md](docs/PRIVACY.md)). Turn it off in Settings › Privacy › *Coding session names*. The file formats are Claude Code's own and change between versions, so a field Spell cannot read is simply left out.
 
 ### "Why is my Mac slow?"
 
