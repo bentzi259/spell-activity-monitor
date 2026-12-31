@@ -22,6 +22,8 @@ public struct IdentityView: Sendable {
     var perPid: [Int32: PidNote] = [:]
     public var insights = MemoryInsights()
     public var docker: DockerReport?
+    /// Live Claude Code sessions by session id (what their files say: state, model, effort, context, where they run).
+    public var claude: [String: ClaudeSessionInfo] = [:]
     public init() {}
     /// A view with fixed identities (tests, previews).
     public init(identities: [Int32: ProcessIdentity]) { self.identities = identities }
@@ -32,6 +34,11 @@ public struct IdentityView: Sendable {
     public func identity(pid: Int32, startSec: Int) -> ProcessIdentity? {
         guard let i = identities[pid], i.startSec == startSec else { return nil }
         return i
+    }
+    /// The Claude Code session a process is (its own `claude` process only), with what the files say about it.
+    public func claudeSession(pid: Int32, startSec: Int) -> ClaudeSessionInfo? {
+        guard let i = identity(pid: pid, startSec: startSec), i.kind == .claude, let k = i.groupKey, let c = claude[k], c.pid == pid else { return nil }
+        return c
     }
     public func idle(pid: Int32) -> IdleInfo? { perPid[pid]?.idle }
     public func growth(pid: Int32) -> Growth? { perPid[pid]?.growth }
@@ -63,6 +70,7 @@ public final class IdentityStore: @unchecked Sendable {
     private var layers: [String: [Int32: ProcessIdentity]] = [:]
     private var order: [String] = []
     private var dockerReport: DockerReport?
+    private var claudeLayers: [String: [String: ClaudeSessionInfo]] = [:]
     private var current = IdentityView()
     private var generation = 0
     private var started = false
@@ -76,7 +84,7 @@ public final class IdentityStore: @unchecked Sendable {
 
     public init(providers: [any IdentityProvider]? = nil) {
         // Order = priority: the first provider that knows a pid wins.
-        self.providers = providers ?? [ClaudeProvider(), VSCodeProvider(), DockerProvider(), ToolProvider()]
+        self.providers = providers ?? (ClaudeFixture.enabled ? [ClaudeFixture.provider] : [ClaudeProvider()]) + [VSCodeProvider(), DockerProvider(), ToolProvider()]    // the fixture replaces the real sessions, so no real title can appear in a shot
         order = self.providers.map(\.id)
     }
 
@@ -151,18 +159,19 @@ public final class IdentityStore: @unchecked Sendable {
 
     /// One provider pass (also called by tests).
     func runOnce(_ p: any IdentityProvider) async {
-        guard IdentitySettings.isOn(p.setting) else { store(p.id, [:], docker: nil, clearDocker: p.id == "docker"); return }
+        guard IdentitySettings.isOn(p.setting) else { store(p.id, [:], docker: nil, clearDocker: p.id == "docker", claude: [:]); return }
         let visible = lock.withLock { heavyPageVisible }
         if p.onlyWhileHeavyPageVisible && !visible { return }
         guard let ctx = context() else { return }
         let r = await p.refresh(ctx)
-        store(p.id, r.identities, docker: r.docker, clearDocker: p.id == "docker" && r.docker == nil)
+        store(p.id, r.identities, docker: r.docker, clearDocker: p.id == "docker" && r.docker == nil, claude: r.claude)
     }
 
-    func store(_ id: String, _ identities: [Int32: ProcessIdentity], docker: DockerReport?, clearDocker: Bool) {
+    func store(_ id: String, _ identities: [Int32: ProcessIdentity], docker: DockerReport?, clearDocker: Bool, claude: [String: ClaudeSessionInfo] = [:]) {
         lock.lock()
-        let changed = layers[id] != identities || (id == "docker" && dockerReport != docker)
+        let changed = layers[id] != identities || (id == "docker" && dockerReport != docker) || (claudeLayers[id] ?? [:]) != claude
         layers[id] = identities
+        claudeLayers[id] = claude.isEmpty ? nil : claude
         if docker != nil { dockerReport = docker } else if clearDocker { dockerReport = nil }
         lock.unlock()
         if changed { rebuild() }
@@ -184,6 +193,7 @@ public final class IdentityStore: @unchecked Sendable {
         let layers = self.layers
         let quiet = lastQuiet
         let docker = dockerReport
+        let claudeLayers = self.claudeLayers
         lock.unlock()
 
         var merged: [Int32: ProcessIdentity] = [:]
@@ -233,6 +243,7 @@ public final class IdentityStore: @unchecked Sendable {
         v.perPid = perPid
         v.insights = ins
         v.docker = docker
+        for id in (order + claudeLayers.keys.filter { !order.contains($0) }.sorted()).reversed() { for (k, c) in claudeLayers[id] ?? [:] { v.claude[k] = c } }
         current = v
         lock.unlock()
     }

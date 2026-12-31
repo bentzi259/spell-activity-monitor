@@ -394,3 +394,40 @@ extension ProcessActions {
         return condition()
     }
 }
+
+// MARK: Claude Code leftovers
+
+/// The outcome of "Quit leftovers": how many programs were asked to stop and what could not be.
+public struct LeftoversOutcome: Sendable, Equatable {
+    public var asked = 0
+    public var alreadyEnded = 0
+    public var refused: [String] = []
+    public var failed: [String] = []
+    /// One plain sentence for the result line.
+    public var summary: String {
+        var parts = ["Asked \(asked) \(asked == 1 ? "program" : "programs") to quit."]
+        if alreadyEnded > 0 { parts.append("\(alreadyEnded) had already ended.") }
+        if !refused.isEmpty { parts.append("Not allowed: " + refused.joined(separator: ", ") + ".") }
+        if !failed.isEmpty { parts.append("Could not stop: " + failed.joined(separator: ", ") + ".") }
+        parts.append("The list updates in a moment.")
+        return parts.joined(separator: " ")
+    }
+    public var result: ActionResult { asked > 0 || (refused.isEmpty && failed.isEmpty) ? .done : .failed(summary) }
+}
+
+extension ProcessActions {
+    /// Sends SIGTERM (a polite stop, the same as Quit) to the programs of a session's leftovers. Only the user's own programs: each one goes through
+    /// the Quit policy and the pid-reuse check on its own, so a program that ended or whose pid was reused is never touched.
+    @MainActor public static func quitLeftovers(_ programs: [ProcessRecord], ownUID: UInt32 = getuid()) -> LeftoversOutcome {
+        var out = LeftoversOutcome()
+        for p in programs {
+            guard p.uid == ownUID else { out.refused.append(p.name); continue }
+            switch quit(p) {
+            case .done: out.asked += 1
+            case .refused(let m): if m.contains("different process") || m.contains("out of date") { out.alreadyEnded += 1 } else { out.refused.append(p.name) }
+            case .failed(let m): if m.contains("already ended") { out.alreadyEnded += 1 } else { out.failed.append(p.name) }
+            }
+        }
+        return out
+    }
+}

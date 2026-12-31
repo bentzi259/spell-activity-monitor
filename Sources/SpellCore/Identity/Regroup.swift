@@ -52,6 +52,18 @@ public enum Regroup {
                 cur = a.ppid; hops += 1
             }
         }
+        // Everything a Claude Code session started belongs to that session, also what has a dev-tool label of its own.
+        if mode == .task {
+            for (pid, k) in keyOf where k.id.hasPrefix("tool:") {
+                var cur = procs[pid]?.ppid ?? 0
+                var hops = 0
+                while hops < 24, let a = procs[cur] {
+                    if let ak = keyOf[a.pid] ?? own(a), ak.id.hasPrefix("claude:") { keyOf[pid] = ak; break }
+                    if a.ppid == cur { break }
+                    cur = a.ppid; hops += 1
+                }
+            }
+        }
         guard !keyOf.isEmpty else { return Result(groups: groups, leads: [:]) }
 
         var members: [String: [ProcessRecord]] = [:]
@@ -76,8 +88,10 @@ public enum Regroup {
         for k in order {
             let ps = members[k]!
             // The lead is the process the label came from (rank 0 first, then the biggest).
-            let lead = ps.filter { p in keyOf[p.pid].map { _ in ids.identity(pid: p.pid, startSec: p.startSec) != nil } ?? false }
-                .max { ($0.footprint ?? 0) < ($1.footprint ?? 0) } ?? ps[0]
+            let named = ps.filter { p in keyOf[p.pid].map { _ in ids.identity(pid: p.pid, startSec: p.startSec) != nil } ?? false }
+            // a session's lead is its own `claude` process, whatever else with a label joined it
+            let claudeLead = k.hasPrefix("claude:") ? named.filter { ids.identity(pid: $0.pid, startSec: $0.startSec)?.kind == .claude } : []
+            let lead = (claudeLead.isEmpty ? named : claudeLead).max { ($0.footprint ?? 0) < ($1.footprint ?? 0) } ?? ps[0]
             let idents = ps.compactMap { ids.identity(pid: $0.pid, startSec: $0.startSec) }
             let leadIdent = ids.identity(pid: lead.pid, startSec: lead.startSec)
             let gid = (mode == .task ? "task:" : "proj:") + k
@@ -95,6 +109,7 @@ public enum Regroup {
                 name = sessions.first?.title ?? leadIdent?.title ?? "Claude Code session"
                 var d = ["Claude Code session"]
                 if let s = sessions.first?.status { d.append(s) }
+                if let k = sessions.first?.groupKey, let w = ids.claude[k]?.place?.short { d.append(w) }
                 if let pr = sessions.first?.project { d.append(pr) }
                 if let b = sessions.first?.branch { d.append(b) }
                 detail = d.joined(separator: " \u{00B7} ")

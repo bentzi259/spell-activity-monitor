@@ -55,8 +55,10 @@ public struct IdentityContext: Sendable {
 public struct IdentityResult: Sendable {
     public var identities: [Int32: ProcessIdentity] = [:]
     public var docker: DockerReport? = nil
-    public init(identities: [Int32: ProcessIdentity] = [:], docker: DockerReport? = nil) {
-        self.identities = identities; self.docker = docker
+    /// Claude Code sessions by session id.
+    public var claude: [String: ClaudeSessionInfo] = [:]
+    public init(identities: [Int32: ProcessIdentity] = [:], docker: DockerReport? = nil, claude: [String: ClaudeSessionInfo] = [:]) {
+        self.identities = identities; self.docker = docker; self.claude = claude
     }
 }
 
@@ -85,7 +87,7 @@ public enum IdentitySource: String, CaseIterable, Sendable {
     }
     public var detail: String {
         switch self {
-        case .claude: return "Reads each session\u{2019}s title from ~/.claude. Message text is never read."
+        case .claude: return "Reads each Claude Code session\u{2019}s title, state, model and token counts from ~/.claude (read-only). Message text is never read."
         case .git: return "Reads the working folder\u{2019}s git files and the command line (secrets hidden) to name node, python and java tools."
         case .docker: return "Runs docker stats about every 20 s while a page shows the Docker VM. Never starts Docker."
         case .vscode: return "Runs code --status when Memory, Apps or Processes opens, then every 5 minutes."
