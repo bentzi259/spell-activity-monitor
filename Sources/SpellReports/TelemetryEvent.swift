@@ -16,7 +16,8 @@ public enum Telemetry {
              adminQuit, adminForceQuit, serviceRestart, loginAgentOff, loginAgentOn,
              helperInviteShown, helperInviteDeclined,
              updateCardOn, updateCardDeclined, updatePillShown, updateStarted,
-             legacyLucidOffered, legacyLucidAccepted, legacyLucidDeclined
+             legacyLucidOffered, legacyLucidAccepted, legacyLucidDeclined,
+             claudeDrilldownOpened, claudeLeftoversQuit
     }
     /// `launchTime` is a normal launch; `launchTimeFirst` the first launch after an install or upgrade; `launchTimeLogin` a launch at login
     /// (see `LaunchContext`). `stall*` = how long a hero picture presented no frame (bucket = `TelemetryBuckets.stallMs`), one metric per picture.

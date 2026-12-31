@@ -538,7 +538,8 @@ private final class Counter: @unchecked Sendable { private let l = NSLock(); pri
     }
     @Test func newWordsValidate() {
         let evs: [TelemetryEvent] = [.feature(.helperInviteShown), .feature(.helperInviteDeclined), .feature(.updateCardOn), .feature(.updateCardDeclined), .feature(.updatePillShown),
-                                     .feature(.updateStarted), .feature(.legacyLucidOffered), .feature(.legacyLucidAccepted), .feature(.legacyLucidDeclined)]
+                                     .feature(.updateStarted), .feature(.legacyLucidOffered), .feature(.legacyLucidAccepted), .feature(.legacyLucidDeclined),
+                                     .feature(.claudeDrilldownOpened), .feature(.claudeLeftoversQuit)]
         #expect(TelemetryValidator.problem(batch(evs)) == nil)
         let perf: [TelemetryEvent] = [.perf(.launchTimeFirst, bucket: 4), .perf(.launchTimeLogin, bucket: 9), .perf(.stallProcessCloud, bucket: 0)]
         #expect(TelemetryValidator.problem(batch(perf, id: nil)) == nil)

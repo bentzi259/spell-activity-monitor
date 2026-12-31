@@ -202,7 +202,7 @@ describe("stats endpoint", () => {
 
 describe("0.11.1 words", () => {
   it("accepts the new feature and perf words and still rejects unknown ones", () => {
-    const feats = ["helperInviteShown", "helperInviteDeclined", "updateCardOn", "updateCardDeclined", "updatePillShown", "updateStarted", "legacyLucidOffered", "legacyLucidAccepted", "legacyLucidDeclined"];
+    const feats = ["helperInviteShown", "helperInviteDeclined", "updateCardOn", "updateCardDeclined", "updatePillShown", "updateStarted", "legacyLucidOffered", "legacyLucidAccepted", "legacyLucidDeclined", "claudeDrilldownOpened", "claudeLeftoversQuit"];
     const ok = E.validateEventBatch(idBatch(feats.map((feature) => ({ t: "feature", feature }))));
     expect(typeof ok).toBe("object");
     expect((ok as E.EventBatch).dropped).toBe(0);

@@ -20,6 +20,7 @@ export const FEATURES = [
   "helperInviteShown", "helperInviteDeclined",
   "updateCardOn", "updateCardDeclined", "updatePillShown", "updateStarted",
   "legacyLucidOffered", "legacyLucidAccepted", "legacyLucidDeclined",
+  "claudeDrilldownOpened", "claudeLeftoversQuit",
 ] as const;
 export const PERF_METRICS = [
   "launchTime", "frameDrop", "memoryPeak", "launchTimeFirst", "launchTimeLogin",
