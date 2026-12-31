@@ -17,6 +17,18 @@ Everything stays on the Mac and is shown only in the app window:
 - Optionally, through the privileged helper (you approve it in System Settings): CPU, memory and energy numbers for processes that belong to other users.
   The helper is read-only and answers only the Spell app; see [SECURITY.md](../SECURITY.md).
 - Optionally, on-device Apple Intelligence to explain what a process does. That runs on your Mac and nothing is sent.
+- **Claude Code sessions** (Settings › Privacy › *Coding session names*, on by default; read-only, nothing is ever written to `~/.claude`). Spell reads
+  `~/.claude/sessions/<pid>.json` (state, folder, where it runs) and the end of the session's transcript under `~/.claude/projects` for
+  typed fields only: the session title Claude Code wrote (`aiTitle`), the model and effort names, token counts (the `usage` and `cost-state`
+  numbers), and a count of `compact_boundary` records. It works on bytes: lines are cut at newlines and only those number and name fields are
+  looked at. **Message text, prompts, tool inputs and outputs and file contents are not decoded, kept, logged or sent.** Subagent labels
+  (`description` in `subagents/*.meta.json`) are shown like session titles. Dollar amounts in the files are ignored; Spell shows tokens only.
+  When you open a session, a background count over its transcripts (and its subagents' transcripts) runs once from the start (at most
+  20 MB/s, paused in Low Power Mode on battery, at low priority) and later reads only what was added. Its progress is saved in
+  `~/Library/Caches/Spell/claude-scan-v1.json` as a hash of the file path and numbers (byte offset, token totals, compaction count): no folder
+  names and no text. To find MCP servers Spell reads the command line of your own `node`, `npm`, `python`... programs below a session once, keeps
+  only the name of an MCP server in it (such as `chrome-devtools-mcp`) and drops the rest. None of this is sent anywhere. The only things sent about it are the
+  two usage words `claudeDrilldownOpened` and `claudeLeftoversQuit` (below), and only if you share usage statistics.
 
 Spell has no account and no advertising. Anonymous usage statistics and problem reports are optional: you choose on first launch, can turn each off in Settings › Privacy, and can see exactly what is sent. Apart from those two, the speed test and the update check, it makes no network connections of its own.
 
@@ -50,7 +62,7 @@ Every value is a number in a fixed range or one of a fixed list of words; there 
 | (every request) | `appVersion`, `build`, `macOS` (major.minor only, e.g. `26.1`) | with each batch |
 | `daily` | Mac family (`macbookpro`, `macbookair`, `macmini`, `macstudio`, `imac`, `macpro`, `vm`, `other`), chip (`m1`…`m5`, `other`), performance cores (`cpuP`: the cores macOS names Super or Performance), efficiency cores (`cpuE`: the cores it names Efficiency; the M5 Pro / Max have none), GPU cores, has battery, helper state (`running`, `notRegistered`, `needsApproval`, `notAnswering`, `unknown`), Motion setting, Overview picture, appearance | once a day (every UTC day while Spell runs) |
 | `page` | which page was opened: `overview`, `apps`, `processes`, `cpu`, `memory`, `energy`, `gpu`, `disk`, `network`, `battery`, `fans`, `settings` | once per page per day |
-| `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `processSample`, `processRelaunch`, `processSignal`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose`, `adminQuit`, `adminForceQuit`, `serviceRestart`, `loginAgentOff`, `loginAgentOn`, `helperInviteShown`, `helperInviteDeclined` (the helper question was shown / answered "Not now" or "Don't ask again"), `updateCardOn`, `updateCardDeclined` (the one-time "Get updates" card was answered), `updatePillShown`, `updateStarted` (the update button was clicked), `legacyLucidOffered`, `legacyLucidAccepted`, `legacyLucidDeclined` (the offer to remove the old app) | once per feature per day |
+| `feature` | which feature was used: `speedTestRun`, `speedTestAuto`, `helperEnabled`, `processQuit`, `processForceQuit`, `processSample`, `processRelaunch`, `processSignal`, `settingsOpened`, `reportProblem`, `copyDiagnostics`, `diagnose`, `adminQuit`, `adminForceQuit`, `serviceRestart`, `loginAgentOff`, `loginAgentOn`, `helperInviteShown`, `helperInviteDeclined` (the helper question was shown / answered "Not now" or "Don't ask again"), `updateCardOn`, `updateCardDeclined` (the one-time "Get updates" card was answered), `updatePillShown`, `updateStarted` (the update button was clicked), `legacyLucidOffered`, `legacyLucidAccepted`, `legacyLucidDeclined` (the offer to remove the old app), `claudeDrilldownOpened` (the Claude Code details were shown for a session), `claudeLeftoversQuit` (the "Quit leftovers" action was confirmed; no names, counts or paths) | once per feature per day |
 | `perf` | `launchTime`, `frameDrop`, `memoryPeak` as a bucket number 0 to 9 (not the measured value). The launch time has three names so a slow first start is not mixed with a normal one: `launchTime` (normal), `launchTimeFirst` (first start after installing or updating), `launchTimeLogin` (started at login). | on about half of the days, once |
 | `perf` (picture stall) | `stallNeuralCosmos`, `stallProcessCloud`, `stallGlassInstruments`, `stallHolographicVitals`: the Overview picture that stopped drawing for a while, with a bucket number 0 to 9 for how long (1.5 s up to 2 minutes). Nothing else about it | when it happens, at most 4 a day |
 | `log` | subsystem, category, error code, level (`warning`, `error`, `fault`) and a count, from a fixed list of codes. **Never the message text.** Covered by the *Problem reports* switch | at most 30 rows a day |
@@ -71,7 +83,7 @@ HTTPS to the Spell relay (a Cloudflare Worker, source in [`relay/`](../relay)). 
 
 ### Never sent
 
-Process names, app names, file paths, window titles, your user name, your Mac's name, serial numbers, speed-test results, IP or network details, or anything you typed.
+Session titles, subagent labels, token counts, model names, message text, process names, app names, file paths, window titles, your user name, your Mac's name, serial numbers, speed-test results, IP or network details, or anything you typed.
 
 ### How to turn it off
 

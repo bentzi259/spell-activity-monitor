@@ -253,7 +253,8 @@ final class ShellController: NSObject, NSToolbarDelegate, NSMenuItemValidation, 
     // MARK: data
 
     /// Every tick (Cadence.tickSeconds, 2 s by default).
-    func apply(_ snap: Snapshot) {
+    func apply(_ sampled: Snapshot) {
+        let snap = ClaudeFixture.augment(sampled)      // made-up Claude Code sessions in front, diagnostics builds with SPELL_CLAUDE_FIXTURE=1 only
         latest = snap
         WowCenter.shared.snapshot = snap
         IdentityStore.shared.ingest(snap)
@@ -406,6 +407,9 @@ final class ShellController: NSObject, NSToolbarDelegate, NSMenuItemValidation, 
         guard let t = selectedTarget, let raw = (sender as? NSMenuItem)?.representedObject as? String, let s = UnixSignal(rawValue: raw) else { return }
         RowActions.signal(s, t, window: window)
     }
+
+    /// Test hook (diagnostics): opens a Claude Code confirm sheet of the selected session, for a screenshot.
+    func openClaudeSheet(_ which: String) { inspector.openClaudeSheet(which) }
 
     /// Test hooks: SPELL_SELECT=<name part> selects the first group or process whose name contains it.
     func selectByName(_ part: String) {

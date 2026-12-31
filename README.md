@@ -71,6 +71,17 @@ A hand-written knowledge base of 555 entries ([docs/KB.md](docs/KB.md)) runs on 
 
 Each explanation cites its source (man page, launchd plist, Apple documentation), and entries state how sure they are. On one Mac running macOS 26, 666 of 677 running processes (98%) matched an entry; another Mac will score lower until more entries are added ([report unknown processes](CONTRIBUTING.md)). Spell explains what a process is and does. It is not an antivirus and does not scan for malware.
 
+### Claude Code sessions
+
+If you use [Claude Code](https://claude.com/claude-code) (Anthropic's coding agent), Spell shows each session as a task, not as a process called `claude`:
+
+- **What it is doing**: working, idle or waiting for you and since when; model and effort; whether it runs in VS Code, in a terminal or in the Claude desktop app. VS Code is the editor; Claude Code is the agent. A busy `Code` row is split into *VS Code itself* and *Claude Code sessions inside it*, so you can tell which one is using the CPU.
+- **Where its CPU goes**: Claude Code itself, the programs it started, and its MCP servers.
+- **Leftovers and sleeping sessions**: programs still running after a turn ended, and sessions idle for a day that still hold memory. Both can be quit from the inspector after a confirmation that lists what will stop. A session you quit can be resumed with `claude --resume`.
+- **Tokens, never dollars**: cache read and written, input, output and thinking tokens, the last request's size and the number of compactions.
+
+It reads `~/.claude` read-only and only typed fields: titles, model and effort names and numbers. Message text, prompts and tool output are never read, and nothing is sent anywhere ([docs/PRIVACY.md](docs/PRIVACY.md)). Turn it off in Settings › Privacy › *Coding session names*. The file formats are Claude Code's own and change between versions, so a field Spell cannot read is simply left out.
+
 ### "Why is my Mac slow?"
 
 One button runs a fixed set of rules on a snapshot of your Mac: memory pressure, CPU saturation, a process stuck on one core for 30 seconds, heat, heavy disk or GPU use. Every number in the answer is read from your Mac, and the thresholds are in the open ([docs/DIAGNOSIS.md](docs/DIAGNOSIS.md)). It does not cry wolf on big swap alone: a Mac can hold many GB of swap and be fine, so the rule listens to the kernel's own pressure signal.

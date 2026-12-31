@@ -384,7 +384,7 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
         // changed label costs a repaint (measured: the table is the biggest part of the app's own CPU).
         tick &+= 1
         if let cards, tick % refreshEvery == 0 {
-            if cards.update(ids) { root.needsLayout = true }
+            if cards.update(ids, sleeping: ids.claude.isEmpty ? [] : ClaudeDrilldown.sleeping(snap.processes, ids: ids)) { root.needsLayout = true }
         }
         if !Self.skip.contains("cells"), tick % refreshEvery == 0 || reloadedThisTick { refreshVisible(); updateHeader(snap) }
         reloadedThisTick = false
@@ -393,14 +393,19 @@ final class ProcessTableController: NSObject, NSOutlineViewDataSource, NSOutline
     /// "includes 3 Claude Code sessions \u{00B7} VS Code file watcher 2.4 GB": what is inside a collapsed app row.
     static func groupNote(_ g: GroupRecord, _ ids: IdentityView) -> String? {
         var sessions = Set<String>()
+        var sessionPids = Set<Int32>()
         var heaviest: (title: String, bytes: UInt64)?
         for p in g.processes {
             guard let i = ids.identity(pid: p.pid, startSec: p.startSec) else { continue }
-            if i.kind == .claude { sessions.insert(i.groupKey ?? "pid\(p.pid)") }
+            if i.kind == .claude { sessions.insert(i.groupKey ?? "pid\(p.pid)"); sessionPids.insert(p.pid) }
             else if i.kind == .vscode || i.kind == .docker, let b = p.footprint, b > (heaviest?.bytes ?? 0) { heaviest = (i.title, b) }
         }
         var parts: [String] = []
-        if !sessions.isEmpty { parts.append("\(sessions.count) Claude Code \(sessions.count == 1 ? "session" : "sessions")") }
+        if !sessions.isEmpty {
+            // Claude Code and everything it started, counted once and apart from the app itself ("VS Code itself" is the rest of the row).
+            let c = ClaudeAnalysis.editorSplit(group: g.processes, sessionPids: sessionPids).claude
+            parts.append("\(sessions.count) Claude Code \(sessions.count == 1 ? "session" : "sessions") (\(String(format: c.cpu < 0.1 ? "%.1f%%" : "%.0f%%", c.cpu * 100)) \u{00B7} \(Fmt.bytes(c.bytes)))")
+        }
         if let h = heaviest, h.bytes >= 300 << 20 { parts.append("\(h.title) \(Fmt.bytes(h.bytes))") }
         return parts.isEmpty ? nil : "includes " + parts.joined(separator: " \u{00B7} ")
     }

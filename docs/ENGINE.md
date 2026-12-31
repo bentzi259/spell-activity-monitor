@@ -41,6 +41,7 @@ How the numbers are produced and drawn. Measurements below were taken on one App
   window on the current Space, also over a full-screen app, as an accessory app, never key and click-through, shifted
   n x 60 pt: a window on another Space is not drawn and its capture is blank. The capture hides macOS 26 scroll-edge
   pockets (backdrop/portal layers): drawn with `cacheDisplay` they clear the whole bitmap.
+- Claude Code drilldown fixture (diagnostics only): `SPELL_CLAUDE_FIXTURE=1` replaces the real Claude Code sessions with four made-up ones (a fake VS Code and a fake Terminal app in front of the list; pids 90001 and up), so the inspector can be captured with `SPELL_SNAPSHOT`. `SPELL_SELECT=pid:90021` (busy), `pid:90031` (waiting, leftovers, counting), `pid:90041` (asleep), `pid:90053` (terminal); `SPELL_VIEW=apps SPELL_SELECT="Visual Studio Code"` for the VS Code split; `SPELL_CLAUDE_SHEET=leftovers|session` with `SPELL_SNAPSHOT_WINDOW=sheet` for the confirm sheets; `SPELL_INSPECTOR_SCROLL=<points>` to scroll to the card.
 - Measurement switches: `SPELL_TICK_S=<s>` (tick length), `SPELL_PROFILE=1` (per-part and per-thread CPU every 60 s),
   `SPELL_SKIP=sidebar,table,card,insp,subtitle,spark,cells,strip`, `SPELL_SOURCES_OFF=network,power,gpu,details,smc,hid,
   history,cpuHost`, `SPELL_NO_HELPER=1`, `SPELL_NO_APPLY=1`, `SPELL_ALWAYS_SAMPLE=1`, `SPELL_REFRESH_TICKS=<n>`,

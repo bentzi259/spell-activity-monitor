@@ -5,6 +5,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- **Claude Code drilldown.** Select a Claude Code session (or its group) and the inspector has a *Claude Code* card:
+  - **State**: working, idle or waiting for you, and since when (the current turn's age while it works); model and effort from the last request; where it runs (Claude Code in VS Code, in a terminal, or in Claude (desktop app)).
+  - **Where the CPU goes**: Claude Code itself, the programs it started and its MCP servers (found by name, never by reading settings or environment), each with CPU, memory and program count.
+  - **Still running**: programs a session started that are still running while it is idle or waiting, and orphans it left behind (linked only when the start time and working folder agree and no other session shares the folder). **Quit Leftovers…** lists each program (name, age, memory), asks, sends a polite stop to the ones that belong to you and reports the result. MCP servers are never listed.
+  - **Sleeping sessions**: sessions idle for a day or more that still hold memory, in the Memory page's new *Sleeping Claude Code* column and in the app's session list, each with **Quit Session…** (the conversation is saved; `claude --resume` opens it again).
+  - **Tokens, no dollars**: cache read, cache written, input, output, thinking and cache-hit share, for the whole session with its subagents counted separately, plus the size of the last request and the number of compactions. A first count over a big transcript runs in the background and says "Counting…"; it is rate-limited, resumes where it stopped and is saved between runs. A context bar appears only when the window size is in the data.
+  - Everything the files do not say is hidden, never guessed. Message text is never read. See docs/PRIVACY.md.
+- **VS Code and Claude Code are told apart.** A `claude` process and everything it started belong to its session even though they sit inside VS Code's process tree. VS Code's inspector and its row say how much is *VS Code itself* and how much is *Claude Code sessions inside it*; each process is counted once. In the Task view a dev server that a session started joins that session.
+- Two anonymous usage words, `claudeDrilldownOpened` and `claudeLeftoversQuit`, if you share usage statistics.
+
 ## [0.11.1] - 2026-12-31 (beta)
 
 ### Added

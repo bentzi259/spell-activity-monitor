@@ -137,8 +137,8 @@ final class IdentityCardsView: NSView {
         var tip = ""
         var shown = false
     }
-    private let columns = [Column(), Column(), Column()]
-    private var keys = ["", "", ""]
+    private let columns = [Column(), Column(), Column(), Column()]
+    private var keys = ["", "", "", ""]
     private(set) var currentHeight: CGFloat = 0
     override var isFlipped: Bool { true }
 
@@ -149,9 +149,9 @@ final class IdentityCardsView: NSView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Returns true when the height changed (the page needs a layout pass).
-    func update(_ v: IdentityView) -> Bool {
+    func update(_ v: IdentityView, sleeping: [ClaudeSessionRow] = []) -> Bool {
         let ins = v.insights
-        var content: [(head: String, value: String, detail: String, tip: String, weight: CGFloat)?] = [nil, nil, nil]
+        var content: [(head: String, value: String, detail: String, tip: String, weight: CGFloat)?] = [nil, nil, nil, nil]
         if !ins.idle.isEmpty {
             let n = ins.idle.count
             content[0] = ("IDLE BUT HEAVY", "\(n) \(n == 1 ? "item" : "items") \u{00B7} \(Fmt.bytes(ins.idleBytes))",
@@ -167,8 +167,17 @@ final class IdentityCardsView: NSView {
         if let d = v.docker {
             content[2] = ("DOCKER", "VM \(Fmt.bytes(d.vmBytes))", d.breakdown(), d.headline + "\nDocker usually keeps this memory until it restarts or its memory limit is lowered.", 2)
         }
+        if !sleeping.isEmpty {
+            let n = sleeping.count
+            let bytes = sleeping.reduce(UInt64(0)) { $0 + $1.part.bytes }
+            let age = { (r: ClaudeSessionRow) in r.info.since.map { ClaudeWords.age(Date().timeIntervalSince($0)) } ?? "a long time" }
+            content[3] = ("SLEEPING CLAUDE CODE", "\(n) \(n == 1 ? "session" : "sessions") \u{00B7} \(Fmt.bytes(bytes))",
+                          sleeping.prefix(2).map { "\($0.title) \(Fmt.bytes($0.part.bytes))" }.joined(separator: ", ") + (n > 2 ? " and \(n - 2) more" : ""),
+                          "Claude Code sessions that have not worked for a day or more and still hold memory. Select one in the list and use Quit Session: the conversation is saved.\n"
+                          + sleeping.prefix(12).map { "\($0.title): \(Fmt.bytes($0.part.bytes)), idle \(age($0))" }.joined(separator: "\n"), 1.2)
+        }
         var any = false
-        for i in 0..<3 {
+        for i in 0..<4 {
             let c = content[i]
             let key = c.map { "\($0.head)|\($0.value)|\($0.detail)" } ?? ""
             columns[i].shown = c != nil

@@ -70,6 +70,12 @@ public final class InspectorViewController: NSViewController {
     private let loginLine = makeLabel("", font: PT.captionFont, color: .secondaryLabelColor, lines: 0)
     private let loginButton = NSButton(title: "Don\u{2019}t Start at Login", target: nil, action: nil)
     private var loginAgent: LoginAgent?
+    // Claude Code card (state, CPU split, tokens, leftovers, sleeping; for an app: the split with the Claude Code sessions inside it)
+    private let claude = ClaudeCard()
+    private var claudeModel: ClaudeSessionModel?
+    private var claudeRows: [ClaudeSessionRow] = []
+    private var claudeOpenedFor: String?
+    private var claudeIndex: (stamp: UInt64, index: ClaudeAnalysis.Index)?
 
     // state
     private var currentID: String?
@@ -185,7 +191,10 @@ public final class InspectorViewController: NSViewController {
         let procsCard = glassCard([procsBox], spacing: 0)
         procsCardView = procsCard
         let actionsCard = glassCard([actionsBox], spacing: 0)
-        lower = vStack([procsCard, factsBox, actionsCard], spacing: 12, insets: NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 14))
+        claude.onQuitLeftovers = { [weak self] in self?.claudeQuitLeftovers() }
+        claude.onQuitSession = { [weak self] in self?.claudeQuitSession() }
+        claude.onQuitRow = { [weak self] id in self?.claudeQuitRow(id) }
+        lower = vStack([claude.root, procsCard, factsBox, actionsCard], spacing: 12, insets: NSEdgeInsets(top: 0, left: 14, bottom: 0, right: 14))
         detailBox.set([hero, lower])
         root.set([emptyBox, detailBox])
         detailBox.isHidden = true
@@ -331,6 +340,7 @@ public final class InspectorViewController: NSViewController {
     private func refresh(process p: ProcessRecord) {
         targetProcess = p   // the fresh record every tick: the Why rows, sentence and verdict tag read it
         applyIdentity(p)
+        updateClaude()
         set(\.mem, metric(p.footprint.map(Fmt.bytes)))
         set(\.cpu, metric(p.cpuCores.map(PanelFmt.coresTile), tip: Fmt.unavailableTip))
         set(\.energy, metric(p.energyW.map(Fmt.watts), tip: Fmt.unavailableTip))
@@ -355,6 +365,7 @@ public final class InspectorViewController: NSViewController {
 
     private func refresh(group g: GroupRecord) {
         targetGroup = g   // the fresh record every tick: the Why rows, sentence and verdict tag read it
+        updateClaude()
         set(\.subtitle, groupKind(g))
         set(\.mem, metric(g.footprint.map(Fmt.bytes), tip: g.unavailableCount > 0 ? "\(g.unavailableCount) processes could not be read" : nil))
         set(\.cpu, metric(g.cpuCores.map(PanelFmt.coresTile)))
@@ -554,6 +565,88 @@ public final class InspectorViewController: NSViewController {
         #endif
         refreshTags()
         configureActions()
+    }
+
+    // MARK: Claude Code
+
+    private func claudeIndex(_ snap: Snapshot) -> ClaudeAnalysis.Index {
+        if let c = claudeIndex, c.stamp == snap.timestampNs { return c.index }
+        let i = ClaudeAnalysis.Index(snap.processes)
+        claudeIndex = (snap.timestampNs, i)
+        return i
+    }
+
+    /// The card for a Claude Code session (its own process selected) or for an app that has sessions inside it. Runs every tick; looks at
+    /// the identities first, so any other selection costs a few dictionary lookups.
+    private func updateClaude() {
+        guard let snap = lastSnap else { claude.hide(); return }
+        let ids = IdentityStore.shared.view()
+        guard !ids.claude.isEmpty else { claudeModel = nil; claudeRows = []; claudeOpenedFor = nil; claude.hide(); return }
+        let key = currentID ?? ""
+        if let p = targetProcess, let info = ids.claudeSession(pid: p.pid, startSec: p.startSec), let ident = ids.identity(pid: p.pid, startSec: p.startSec) {
+            if let path = info.transcriptPath, !ClaudeFixture.enabled { ClaudeScanner.shared.focus(sessionId: info.sessionId, transcriptPath: path) }
+            let m = ClaudeDrilldown.session(info, title: ident.title, index: claudeIndex(snap), allProcesses: snap.processes, ids: ids,
+                                            scan: ClaudeScanner.shared.result(sessionId: info.sessionId))
+            claudeModel = m; claudeRows = []
+            claude.show(session: m)
+            noteClaudeOpened(key)
+            return
+        }
+        claudeModel = nil
+        if let g = targetGroup, g.kind == .app {
+            let pids = Set(g.processes.filter { ids.claudeSession(pid: $0.pid, startSec: $0.startSec) != nil }.map(\.pid))
+            if !pids.isEmpty {
+                let idx = claudeIndex(snap)
+                let rows = ClaudeDrilldown.rows(in: g.processes, index: idx, ids: ids)
+                claudeRows = rows
+                let split = ClaudeAnalysis.isVSCode(g) ? ClaudeAnalysis.editorSplit(group: g.processes, sessionPids: pids) : nil
+                claude.show(editor: ClaudeEditorContent(appName: ClaudeAnalysis.isVSCode(g) ? "VS Code" : g.name, split: split, rows: rows))
+                noteClaudeOpened(key)
+                return
+            }
+        }
+        claudeRows = []
+        claudeOpenedFor = nil
+        claude.hide()
+    }
+
+    /// One "opened" count per selection (a tick does not count again).
+    private func noteClaudeOpened(_ key: String) {
+        guard claudeOpenedFor != key else { return }
+        claudeOpenedFor = key
+        ProcessActionUI.onEvent?(.claudeOpened)
+    }
+
+    private func claudeQuitLeftovers() {
+        guard let m = claudeModel, !m.leftovers.isEmpty else { return }
+        ProcessActionUI.quitLeftovers(sessionTitle: m.title, items: m.leftovers, programs: m.leftoverProcesses, window: view.window) { [weak self] r in
+            self?.showResult(r); self?.delegate?.panelsDidRunAction(r)
+        }
+    }
+
+    /// Test hook (diagnostics): SPELL_CLAUDE_SHEET=leftovers|session opens the confirm sheet of the selected session, for a screenshot.
+    public func openClaudeSheet(_ which: String) {
+        switch which {
+        case "leftovers": claudeQuitLeftovers()
+        case "session": claudeQuitSession()
+        default:
+            if which.hasPrefix("row:") { claudeQuitRow(String(which.dropFirst(4))) }
+        }
+    }
+
+    private func claudeQuitSession() {
+        guard let m = claudeModel, let p = lastSnap?.processes.first(where: { $0.pid == m.info.pid && $0.startSec == m.info.startSec }) else { return }
+        ProcessActionUI.quitSession(title: m.title, process: p, memory: m.bytes, resumeKnown: ClaudeSessions.resumeFlagVerified, window: view.window) { [weak self] r in
+            self?.showResult(r); self?.delegate?.panelsDidRunAction(r)
+        }
+    }
+
+    private func claudeQuitRow(_ sessionID: String) {
+        guard let r = claudeRows.first(where: { $0.info.sessionId == sessionID }),
+              let p = lastSnap?.processes.first(where: { $0.pid == r.info.pid && $0.startSec == r.info.startSec }) else { return }
+        ProcessActionUI.quitSession(title: r.title, process: p, memory: r.part.bytes, resumeKnown: ClaudeSessions.resumeFlagVerified, window: view.window) { [weak self] res in
+            self?.showResult(res); self?.delegate?.panelsDidRunAction(res)
+        }
     }
 
     private func leadProcess(of g: GroupRecord) -> ProcessRecord? {

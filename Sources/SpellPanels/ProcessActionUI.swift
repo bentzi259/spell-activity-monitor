@@ -6,7 +6,7 @@ import SpellInsight
 /// (ActionPolicy, ProcessActions); this only asks, shows progress and reports. Shared by the row menu, the inspector and the Process menu.
 @MainActor
 public enum ProcessActionUI {
-    public enum Event: Sendable, Equatable { case sampled, relaunched, signalled, failed(String) }
+    public enum Event: Sendable, Equatable { case sampled, relaunched, signalled, failed(String), claudeOpened, leftoversQuit }
     /// Set by the app: feature counting and logging. Panels know nothing about either.
     public static var onEvent: (@MainActor (Event) -> Void)?
 
@@ -128,6 +128,64 @@ public enum ProcessActionUI {
         return m
     }
 
+    // MARK: Claude Code: Quit leftovers, Quit session
+
+    /// The lines of the confirm sheet: one per program with its name, how long it has run and its memory. At most 12, then "and N more".
+    public static func leftoverLines(_ items: [ClaudeLeftover]) -> [String] {
+        var lines = items.prefix(12).map { "\u{2022} \($0.name) \u{2014} running \(ClaudeWords.age(TimeInterval($0.ageSec))) \u{00B7} \(IdentityFormat.bytes($0.bytes))\($0.reason == .orphan ? " \u{00B7} orphaned" : "")" }
+        if items.count > 12 { lines.append("and \(items.count - 12) more") }
+        return lines
+    }
+
+    /// Asks, then sends each listed program a polite stop (SIGTERM, the same as Quit), and says what happened. Only the user's own programs.
+    /// `programs` are the records behind `items` (same order is not required: they are matched by pid).
+    public static func quitLeftovers(sessionTitle: String, items: [ClaudeLeftover], programs: [ProcessRecord], window: NSWindow?,
+                                     done: @escaping @MainActor (ActionResult) -> Void = { _ in }) {
+        guard !items.isEmpty else { return }
+        let total = items.reduce(UInt64(0)) { $0 + $1.bytes }
+        let n = items.count
+        let alert = NSAlert.plain("Quit \(n) leftover \(n == 1 ? "program" : "programs")?",
+                                  "These started from \u{201C}\(sessionTitle)\u{201D} and are still running while it is not working. Quitting asks each one to stop; frees about \(IdentityFormat.bytes(total)). Some may be something you started on purpose, such as a dev server. Unsaved work in them is lost.")
+        alert.alertStyle = .informational
+        let lines = leftoverLines(items)
+        let list = NSTextField(labelWithString: lines.joined(separator: "\n"))
+        list.font = NSFont.monospacedSystemFont(ofSize: 11, weight: .regular)
+        list.textColor = .secondaryLabelColor
+        list.maximumNumberOfLines = lines.count
+        list.lineBreakMode = .byTruncatingTail
+        list.frame = NSRect(x: 0, y: 0, width: 380, height: CGFloat(lines.count) * 15 + 6)
+        alert.accessoryView = list
+        alert.addButton(withTitle: "Quit \(n == 1 ? "Program" : "Programs")")
+        alert.addButton(withTitle: "Cancel")
+        show(alert, window: window) { r in
+            guard r == .alertFirstButtonReturn else { return }
+            let wanted = Set(items.map(\.pid))
+            let out = ProcessActions.quitLeftovers(programs.filter { wanted.contains($0.pid) })
+            onEvent?(.leftoversQuit)
+            show(NSAlert.plain("Quit leftovers", out.summary).withStyle(.informational), window: window)
+            done(out.result)
+        }
+    }
+
+    /// Quits a Claude Code session: its `claude` process. The conversation is saved and can be opened again with `claude --resume`.
+    public static func quitSession(title: String, process: ProcessRecord, memory: UInt64, resumeKnown: Bool, window: NSWindow?,
+                                   done: @escaping @MainActor (ActionResult) -> Void = { _ in }) {
+        let v = ActionPolicy.allowed(for: process)
+        guard v.canQuit else { show(NSAlert.plain("Cannot quit this session", v.reason ?? "This is not allowed."), window: window); return }
+        let resume = resumeKnown ? " The conversation is saved and can be opened again with claude --resume." : " The conversation is saved."
+        let alert = NSAlert.plain("Quit the session \u{201C}\(title)\u{201D}?",
+                                  "It is asked to stop; this frees about \(IdentityFormat.bytes(memory)) with everything it started.\(resume)")
+        alert.alertStyle = .informational
+        alert.addButton(withTitle: "Quit Session")
+        alert.addButton(withTitle: "Cancel")
+        show(alert, window: window) { r in
+            guard r == .alertFirstButtonReturn else { return }
+            let result = ProcessActions.quit(process)
+            report(result, what: "Quit", name: title, window: window)
+            done(result)
+        }
+    }
+
     // MARK: shared
 
     private static func report(_ result: ActionResult, what: String, name: String, window: NSWindow?) {
@@ -148,6 +206,8 @@ public enum ProcessActionUI {
 }
 
 extension NSAlert {
+    @MainActor
+    func withStyle(_ s: NSAlert.Style) -> NSAlert { alertStyle = s; return self }
     @MainActor
     static func plain(_ title: String, _ info: String) -> NSAlert {
         let a = NSAlert()

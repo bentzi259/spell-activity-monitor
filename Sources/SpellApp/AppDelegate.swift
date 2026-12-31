@@ -41,6 +41,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
             case .relaunched: TelemetryController.shared.feature(.processRelaunch)
             case .signalled: TelemetryController.shared.feature(.processSignal)
             case .failed(let what): SpellLog.warning(.processActionFailed, in: .app, what)
+            case .claudeOpened: TelemetryController.shared.feature(.claudeDrilldownOpened)
+            case .leftoversQuit: TelemetryController.shared.feature(.claudeLeftoversQuit)
             }
         }
         GPUHold.startMonitoring()
@@ -174,6 +176,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
                 if let name = self?.env["SPELL_SELECT"] {
                     self?.shell?.selectByName(name)
                     try? await Task.sleep(for: .seconds(Double(self?.env["SPELL_SELECT_WAIT"] ?? "") ?? 1.5))
+                }
+                if let which = self?.env["SPELL_CLAUDE_SHEET"], ClaudeFixture.enabled {
+                    self?.shell?.openClaudeSheet(which)
+                    try? await Task.sleep(for: .seconds(1))
                 }
                 if self?.env["SPELL_DIAGNOSE"] == "1" {
                     self?.shell?.diagnoseClicked(nil)
